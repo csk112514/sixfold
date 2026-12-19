@@ -71,19 +71,33 @@ try {
   check('starts at the main menu', (await dbg()).state === 'menu');
   await page.screenshot({ path: join(outDir, '01-menu.png') });
 
-  // Start the base course by clicking the menu button (real pointer input).
-  await frame.click('text=Main Course');
+  // Start a run by clicking the menu button (real pointer input).
+  await frame.click('text=Play');
   await page.waitForTimeout(300);
-  check('base course starts from the menu', (await dbg()).state === 'playing');
+  check('a run starts from the menu', (await dbg()).state === 'playing');
+  const calm = () => frame.evaluate(() => { const w = window.__sixfold.world(); w.cube.setup(w.cube.row, w.cube.lane, 0); const r = w.rider; r.u = r.v = r.vu = r.vv = 0; });
+  const hold = () => frame.evaluate(() => { window.__sixfold.world().wait = 1e9; }); // 자동 전진 멈춤 (검사용)
 
-  // Scroll prevention: arrow keys / space must not scroll the host page while the game has focus.
+  // Auto forward: the cube rolls ahead on its own.
+  const r0 = (await dbg()).rows;
+  await page.waitForTimeout(3200);
+  const r1 = (await dbg()).rows;
+  check('the cube keeps rolling forward on its own', r1 >= r0 + 1, `rows ${r0} -> ${r1}`);
+  await hold();
+  await page.waitForTimeout(500);
+
+  // Scroll prevention + side roll.
   await frame.focus('#app');
   const scroll0 = await page.evaluate(() => window.scrollY);
   const c0 = (await dbg()).cube;
-  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
   await page.waitForTimeout(500);
   const c1 = (await dbg()).cube;
-  check('arrow key rolls the cube one cell', c1.cell[0] === c0.cell[0] + 1, `${c0.cell} -> ${c1.cell}, top ${c0.top} -> ${c1.top}`);
+  check('left arrow rolls the cube one lane sideways', c1.lane === c0.lane - 1 && c1.row === c0.row, `lane ${c0.lane} -> ${c1.lane}, top ${c0.top} -> ${c1.top}`);
+  await calm();
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(500);
+  await calm();
   await page.keyboard.press('Space');
   await page.keyboard.press('ArrowDown');
   await page.waitForTimeout(400);
@@ -91,78 +105,65 @@ try {
   check('arrows/space do not scroll the host page', scroll1 === scroll0, `scrollY ${scroll0} -> ${scroll1}`);
 
   // Yaw keeps the cell, changes orientation.
+  await calm();
   const c2 = (await dbg()).cube;
   await page.keyboard.press('KeyE');
-  await page.waitForTimeout(350);
-  const c3 = (await dbg()).cube;
-  check('E rotates in place', c3.cell.join() === c2.cell.join() && c3.state !== c2.state);
-  await page.keyboard.press('KeyQ');
-  await page.waitForTimeout(350);
-  check('Q undoes E', (await dbg()).cube.state === c2.state);
-
-  // Simultaneous input: hold D (move) while pressing ArrowRight (roll) and Space (jump).
-  const p0 = (await dbg()).player;
-  const cb = (await dbg()).cube.cell[0];
-  await page.keyboard.down('KeyD');
-  await page.waitForTimeout(80);
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('Space');
-  await page.waitForTimeout(150);
-  const air = await dbg();
-  await page.waitForTimeout(350);
-  await page.keyboard.up('KeyD');
-  await page.waitForTimeout(300);
-  const p1 = (await dbg()).player;
-  const ca = (await dbg()).cube.cell[0];
-  check('move + jump + roll at the same time', p1.x > p0.x + 0.5 && ca === cb + 1 && !air.player.grounded,
-    `player x ${p0.x.toFixed(2)} -> ${p1.x.toFixed(2)}, airborne mid-way: ${!air.player.grounded}, cube x ${cb} -> ${ca}`);
-  check('timer runs after first input', (await dbg()).elapsed > 0.5);
-  await page.screenshot({ path: join(outDir, '02-play.png') });
-
-  // Held arrow repeats rolls; R returns to the checkpoint (start).
-  await page.keyboard.down('ArrowRight');
-  await page.waitForTimeout(1000);
-  await page.keyboard.up('ArrowRight');
   await page.waitForTimeout(400);
-  const held = (await dbg()).cube.cell[0];
-  check('holding an arrow keeps rolling', held >= ca + 2, `cube x ${ca} -> ${held}`);
-  await page.keyboard.press('KeyR');
-  await page.waitForTimeout(200);
-  const r = await dbg();
-  const cpX = await frame.evaluate((i) => (i < 0 ? 2 : window.__sixfold.world().course.checkpoints[i].x), r.checkpoint);
-  check('R restarts at the last checkpoint', r.cube.cell[0] === cpX && r.cube.mode === 'idle' && Math.abs(r.player.x - (cpX - 1)) < 0.6,
-    `checkpoint ${r.checkpoint + 1}, cube ${r.cube.cell}, player x ${r.player.x.toFixed(2)}`);
+  const c3 = (await dbg()).cube;
+  check('E turns the cube in place', c3.lane === c2.lane && c3.row === c2.row && c3.state !== c2.state, JSON.stringify([c2, c3, (await dbg()).alive, (await dbg()).cause]));
+  await page.keyboard.press('KeyQ');
+  await page.waitForTimeout(400);
+  check('Q turns it back', (await dbg()).cube.state === c2.state);
 
-  // Falling off kills and respawns.
-  await frame.evaluate(() => { const w = window.__sixfold.world(); w.player.spawn(2, 0.05, 4.4); });
-  await page.keyboard.down('KeyS');
-  await page.waitForTimeout(1600);
-  await page.keyboard.up('KeyS');
-  const fell = await dbg();
-  check('falling off the course costs a life and respawns', fell.deaths >= 1 && fell.player.y > -1, `deaths ${fell.deaths}, y ${fell.player.y.toFixed(2)}`);
+  // Up arrow rolls forward right away.
+  const f0 = (await dbg()).cube.row;
+  await page.keyboard.press('ArrowUp');
+  await page.waitForTimeout(600);
+  check('up arrow rolls forward', (await dbg()).cube.row === f0 + 1);
+  await hold();
+
+  // Move + jump at the same time while riding.
+  await calm();
+  const p0 = (await dbg()).rider;
+  await page.keyboard.down('KeyA');
+  await page.waitForTimeout(40);
+  const maxH = frame.evaluate(() => new Promise((res) => {
+    let m = 0; const t0 = performance.now();
+    const f = () => { m = Math.max(m, window.__sixfold.world().rider.h); if (performance.now() - t0 < 700) requestAnimationFrame(f); else res(m); };
+    f();
+  }));
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(60);
+  await page.keyboard.up('KeyA');
+  const air = { rider: { h: await maxH } };
+  await page.waitForTimeout(500);
+  const p1 = (await dbg()).rider;
+  check('move + jump on top of the cube', p1.u < p0.u - 0.3 && air.rider.h > 0.2 && p1.attached,
+    `u ${p0.u.toFixed(2)} -> ${p1.u.toFixed(2)}, h mid-jump ${air.rider.h.toFixed(2)}`);
+  await page.screenshot({ path: join(outDir, '02-play.png') });
 
   // Esc pauses, blur pauses and clears input.
   await page.keyboard.press('Escape');
   await page.waitForTimeout(100);
-  const pausedAt = (await dbg()).elapsed;
+  const pausedAt = (await dbg()).ticks;
   await page.waitForTimeout(400);
   const pd = await dbg();
-  check('Esc pauses and the timer stops', pd.state === 'paused' && Math.abs(pd.elapsed - pausedAt) < 1e-6);
+  check('Esc pauses and the simulation stops', pd.state === 'paused' && pd.ticks === pausedAt);
   await page.keyboard.press('Escape');
   await page.waitForTimeout(100);
   check('Esc resumes', (await dbg()).state === 'playing');
+  await frame.evaluate(() => { const r = window.__sixfold.world().rider; r.u = 0; r.v = 0; r.vu = 0; r.vv = 0; });
   await page.keyboard.down('KeyD');
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(60);
   await frame.evaluate(() => window.dispatchEvent(new Event('blur')));
   await page.waitForTimeout(100);
-  const blurred = await dbg();
-  check('focus loss pauses the game', blurred.state === 'paused');
+  check('focus loss pauses the game', (await dbg()).state === 'paused');
   await page.keyboard.up('KeyD');
   await frame.click('text=Resume');
   await page.waitForTimeout(200);
-  const px = (await dbg()).player.x;
+  const pu = (await dbg()).rider.u;
   await page.waitForTimeout(300);
-  check('input is cleared after focus loss (no stuck key)', Math.abs((await dbg()).player.x - px) < 0.05);
+  check('input is cleared after focus loss (no stuck key)', Math.abs((await dbg()).rider.u - pu) < 0.05 && (await dbg()).alive);
 
   // Resize: canvas follows the iframe size.
   await page.evaluate(() => { const f = document.getElementById('game'); f.style.width = '640px'; f.style.height = '720px'; });
@@ -174,34 +175,31 @@ try {
   await page.evaluate(() => { const f = document.getElementById('game'); f.style.width = '960px'; f.style.height = '540px'; });
   await page.waitForTimeout(300);
 
-  // Clear the course quickly by placing cube and player in the goal zone; record must be saved.
-  await frame.evaluate(() => {
-    const w = window.__sixfold.world();
-    const g = w.course.goal;
-    w.cube.place([g.x0 + 1, g.height, 2], w.cube.state, w);
-    w.player.spawn(g.x0 + 1, g.height + 0.05, 3.2);
-  });
-  await page.waitForTimeout(500);
-  const cl = await dbg();
-  const saved = await frame.evaluate(() => localStorage.getItem('sixfold.records.v1'));
-  check('reaching the goal with cube and player clears the course', cl.state === 'cleared');
-  check('record saved to localStorage', !!saved && JSON.parse(saved).base?.clears >= 1, saved || 'none');
-  await page.screenshot({ path: join(outDir, '04-clear.png') });
+  // Walking off the edge: into the lava, game over, best saved.
+  await page.keyboard.down('KeyD');
+  await page.waitForTimeout(1200);
+  await page.keyboard.up('KeyD');
+  await page.waitForTimeout(1800);
+  const go = await dbg();
+  check('walking off the cube drops you into the lava (game over)', go.state === 'over' && go.cause === 'fell', `${go.state} ${go.cause}`);
+  const overShown = await frame.isVisible('text=Game Over');
+  const saved = await frame.evaluate(() => localStorage.getItem('sixfold.run.v1'));
+  check('game over screen shows and best is saved', overShown && !!saved && JSON.parse(saved).best === go.score && go.score > 0, saved || 'none');
+  await page.screenshot({ path: join(outDir, '04-over.png') });
 
-  // Reload: record survives, main menu lists it.
+  await frame.click('text=Retry');
+  await page.waitForTimeout(300);
+  const rt = await dbg();
+  check('Retry starts a new run', rt.state === 'playing' && rt.rows === 0 && rt.alive);
+
+  // Reload: best survives and shows on the menu.
   await frame.evaluate(() => location.reload());
   await page.waitForTimeout(1500);
   const frame2 = await (await page.$('#game')).contentFrame();
   await frame2.waitForFunction(() => !!window.__sixfold);
-  const recText = await frame2.textContent('.records');
-  check('record persists after reload', recText.includes('Main Course'), recText.replace(/\s+/g, ' ').slice(0, 80));
-
-  // Seeded course from the menu.
-  await frame2.fill('input.seed', '4242');
-  await frame2.click('text=Seed Course');
-  await page.waitForTimeout(400);
-  const sd = await frame2.evaluate(() => window.__sixfold.debug());
-  check('seeded course starts from the menu', sd.state === 'playing' && sd.course === 'seed-4242');
+  const bestText = await frame2.textContent('.best');
+  check('best persists after reload', bestText.includes(String(go.score)), bestText);
+  await frame2.click('text=Play');
 
   // Performance sample (software rendering in CI; real GPUs will be faster).
   await frame2.focus('#app');
@@ -219,11 +217,11 @@ try {
   p2.on('pageerror', (e) => errs2.push(e.message));
   await p2.goto(`${base}${SUB}index.html`);
   await p2.waitForFunction(() => !!window.__sixfold);
-  await p2.click('text=Main Course');
+  await p2.click('text=Play');
   await p2.keyboard.press('ArrowRight');
   await p2.waitForTimeout(500);
   const s2 = await p2.evaluate(() => window.__sixfold.debug());
-  check('playable with storage blocked', s2.state === 'playing' && s2.cube.cell[0] === 3 && errs2.length === 0, errs2.join(';'));
+  check('playable with storage blocked', s2.state === 'playing' && s2.cube.lane === 4 && errs2.length === 0, errs2.join(';'));
   await ctx2.close();
 
   check('no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));

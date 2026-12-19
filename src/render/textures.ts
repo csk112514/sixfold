@@ -85,17 +85,31 @@ export function drawFaceTile(ctx: CanvasRenderingContext2D, x: number, y: number
         ctx.restore();
       }
       break;
-    case 'magnet':
-      ctx.lineWidth = s * 0.11;
+    case 'bounce':
+      // 스프링
       ctx.beginPath();
-      ctx.arc(0, -r * 0.1, r * 0.62, Math.PI, 0, true);
-      ctx.lineTo(r * 0.62, -r * 0.75);
-      ctx.moveTo(-r * 0.62, -r * 0.1);
-      ctx.lineTo(-r * 0.62, -r * 0.75);
+      ctx.moveTo(-r * 0.7, r * 0.9);
+      ctx.lineTo(r * 0.7, r * 0.9);
+      ctx.moveTo(-r * 0.7, -r * 0.9);
+      ctx.lineTo(r * 0.7, -r * 0.9);
       ctx.stroke();
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(-r * 0.62 - s * 0.055, -r * 0.95, s * 0.11, r * 0.3);
-      ctx.fillRect(r * 0.62 - s * 0.055, -r * 0.95, s * 0.11, r * 0.3);
+      ctx.beginPath();
+      ctx.moveTo(0, r * 0.9);
+      for (let i = 0; i < 5; i++) ctx.lineTo((i % 2 ? -1 : 1) * r * 0.55, r * 0.9 - (i + 0.5) * r * 0.36);
+      ctx.lineTo(0, -r * 0.9);
+      ctx.stroke();
+      break;
+    case 'speed':
+      // 번개
+      ctx.beginPath();
+      ctx.moveTo(r * 0.25, -r);
+      ctx.lineTo(-r * 0.45, r * 0.1);
+      ctx.lineTo(r * 0.05, r * 0.1);
+      ctx.lineTo(-r * 0.25, r);
+      ctx.lineTo(r * 0.5, -r * 0.15);
+      ctx.lineTo(0, -r * 0.15);
+      ctx.closePath();
+      ctx.fill();
       break;
     default:
       break;
@@ -103,7 +117,7 @@ export function drawFaceTile(ctx: CanvasRenderingContext2D, x: number, y: number
   if (arrowAngle !== null) {
     ctx.save();
     ctx.rotate(arrowAngle);
-    if (kind === 'boost') {
+    if (kind === 'belt') {
       // triple chevrons
       for (let i = 0; i < 3; i++) {
         const yy = r * 0.85 - i * r * 0.7;
@@ -125,19 +139,6 @@ export function drawFaceTile(ctx: CanvasRenderingContext2D, x: number, y: number
       ctx.moveTo(-r * 0.5, -r * 0.45);
       ctx.lineTo(0, -r * 1.05);
       ctx.lineTo(r * 0.5, -r * 0.45);
-      ctx.stroke();
-    } else if (kind === 'jump') {
-      // spring + diagonal arrow
-      ctx.beginPath();
-      ctx.moveTo(-r * 0.6, r * 0.9);
-      for (let i = 0; i < 4; i++) ctx.lineTo((i % 2 ? -1 : 1) * r * 0.6, r * 0.9 - (i + 1) * r * 0.28);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(0, -r * 0.1);
-      ctx.lineTo(0, -r * 1.0);
-      ctx.moveTo(-r * 0.45, -r * 0.6);
-      ctx.lineTo(0, -r * 1.05);
-      ctx.lineTo(r * 0.45, -r * 0.6);
       ctx.stroke();
     }
     ctx.restore();

@@ -1,24 +1,19 @@
-// Start / pause / clear / options overlays (plain DOM).
-import { formatTime } from './hud';
-
+// 시작 / 일시정지 / 게임 오버 / 옵션 화면 (일반 DOM).
 export interface Options {
   shake: boolean;
   lowQuality: boolean;
   volume: number;
 }
 
-export interface RecordEntry {
+export interface Records {
   best: number;
-  gems: number;
-  clears: number;
+  bestGems: number;
+  runs: number;
 }
 
 export interface MenuHandlers {
-  playBase(): void;
-  playSeed(seed: number): void;
+  play(): void;
   resume(): void;
-  restartCheckpoint(): void;
-  restartCourse(): void;
   toMenu(): void;
   optionsChanged(o: Options): void;
   click(): void;
@@ -43,57 +38,45 @@ function button(label: string, onClick: () => void, cls = ''): HTMLButtonElement
 export class Menus {
   private start: HTMLElement;
   private pause: HTMLElement;
-  private clear: HTMLElement;
-  private seedInput: HTMLInputElement;
-  private recordsBox: HTMLElement;
-  private clearBody: HTMLElement;
-  private clearButtons: HTMLElement;
-  private optionBoxes: HTMLElement[] = [];
+  private over: HTMLElement;
+  private bestBox: HTMLElement;
+  private overBody: HTMLElement;
+  private optionBoxes: (HTMLElement & { sync?: () => void })[] = [];
 
   constructor(parent: HTMLElement, private readonly hd: MenuHandlers, private options: Options) {
-    // Start menu.
-    this.seedInput = h('input', { type: 'number', min: '1', max: '999999', value: String(1 + Math.floor(Math.random() * 9999)), class: 'seed', 'aria-label': 'Seed' }) as HTMLInputElement;
-    this.recordsBox = h('div', { class: 'records' });
+    this.bestBox = h('div', { class: 'best' });
     this.start = h('div', { class: 'overlay start' },
       h('div', { class: 'panel' },
         h('h1', {}, 'SIXFOLD'),
-        h('p', { class: 'sub' }, 'Run. Roll. Both at once.'),
-        h('div', { class: 'row' }, button('Main Course', () => { hd.click(); hd.playBase(); }, 'primary')),
-        h('div', { class: 'row' },
-          this.seedInput,
-          button('🎲', () => { hd.click(); this.seedInput.value = String(1 + Math.floor(Math.random() * 99999)); }, 'small'),
-          button('Seed Course', () => { hd.click(); hd.playSeed(this.seed()); })),
+        h('p', { class: 'sub' }, 'The floor is lava. Live on the cube.'),
+        h('div', { class: 'row' }, button('Play', () => { hd.click(); hd.play(); }, 'primary')),
+        this.bestBox,
         this.controlsHelp(),
-        this.optionsBox(),
-        this.recordsBox));
-    // Pause menu.
+        this.optionsBox()));
     this.pause = h('div', { class: 'overlay pause hidden' },
       h('div', { class: 'panel' },
         h('h2', {}, 'Paused'),
         h('div', { class: 'col' },
           button('Resume', () => { hd.click(); hd.resume(); }, 'primary'),
-          button('Restart Checkpoint', () => { hd.click(); hd.restartCheckpoint(); }),
-          button('Restart Course', () => { hd.click(); hd.restartCourse(); }),
+          button('Restart', () => { hd.click(); hd.play(); }),
           button('Main Menu', () => { hd.click(); hd.toMenu(); })),
         this.optionsBox(),
         this.controlsHelp()));
-    // Clear screen.
-    this.clearBody = h('div', { class: 'clear-body' });
-    this.clearButtons = h('div', { class: 'col' });
-    this.clear = h('div', { class: 'overlay clear hidden' },
-      h('div', { class: 'panel' }, h('h2', {}, 'Clear!'), this.clearBody, this.clearButtons));
-    parent.append(this.start, this.pause, this.clear);
-  }
-
-  private seed(): number {
-    const v = Math.floor(Number(this.seedInput.value));
-    return Number.isFinite(v) && v > 0 ? v : 1;
+    this.overBody = h('div', { class: 'over-body' });
+    this.over = h('div', { class: 'overlay over hidden' },
+      h('div', { class: 'panel' },
+        h('h2', {}, 'Game Over'),
+        this.overBody,
+        h('div', { class: 'col' },
+          button('Retry', () => { hd.click(); hd.play(); }, 'primary'),
+          button('Main Menu', () => { hd.click(); hd.toMenu(); }))));
+    parent.append(this.start, this.pause, this.over);
   }
 
   private controlsHelp(): HTMLElement {
     const rows: [string, string][] = [
-      ['WASD', 'Move'], ['Space', 'Jump'], ['Arrows', 'Roll cube'],
-      ['Q / E', 'Turn cube'], ['R', 'Checkpoint'], ['Esc', 'Pause'],
+      ['WASD', 'Move'], ['Space', 'Jump'], ['← →', 'Roll sideways'],
+      ['↑', 'Roll forward'], ['Q / E', 'Turn cube'], ['Esc', 'Pause'],
     ];
     return h('div', { class: 'controls' }, ...rows.map(([k, v]) => h('div', {}, h('kbd', {}, k), ' ', v)));
   }
@@ -110,7 +93,7 @@ export class Menus {
     const changed = () => {
       this.options = { shake: shake.checked, lowQuality: low.checked, volume: Number(vol.value) };
       this.hd.optionsChanged(this.options);
-      this.optionBoxes.forEach((b) => (b as HTMLElement & { sync?: () => void }).sync?.());
+      this.optionBoxes.forEach((b) => b.sync?.());
     };
     shake.addEventListener('change', changed);
     low.addEventListener('change', changed);
@@ -125,39 +108,30 @@ export class Menus {
     return box;
   }
 
-  showStart(records: Record<string, RecordEntry>): void {
-    this.recordsBox.replaceChildren();
-    const entries = Object.entries(records).sort((a, b) => (a[0] === 'base' ? -1 : b[0] === 'base' ? 1 : a[0].localeCompare(b[0])));
-    if (entries.length) this.recordsBox.append(h('h3', {}, 'Best Times'));
-    for (const [id, r] of entries.slice(0, 8)) {
-      const name = id === 'base' ? 'Main Course' : id.replace('seed-', 'Seed ');
-      this.recordsBox.append(h('div', { class: 'rec' }, h('span', {}, name), h('span', {}, `${formatTime(r.best)} · ◆${r.gems}`)));
-    }
+  showStart(rec: Records): void {
+    this.bestBox.replaceChildren();
+    if (rec.best > 0) this.bestBox.append(h('span', {}, 'Best'), h('strong', {}, String(rec.best)));
     this.start.classList.remove('hidden');
     this.pause.classList.add('hidden');
-    this.clear.classList.add('hidden');
+    this.over.classList.add('hidden');
   }
 
   showPause(on: boolean): void {
     this.pause.classList.toggle('hidden', !on);
   }
 
-  showClear(info: { time: number; gems: number; totalGems: number; best: number; newRecord: boolean; deaths: number; seed: number | null }): void {
-    this.clearBody.replaceChildren(
-      h('div', { class: 'big-time' }, formatTime(info.time)),
-      h('div', {}, info.newRecord ? 'New Best!' : `Best ${formatTime(info.best)}`),
-      h('div', { class: 'muted' }, `◆ ${info.gems}/${info.totalGems} · ✖ ${info.deaths}`),
+  showOver(info: { score: number; rows: number; gems: number; best: number; newBest: boolean }): void {
+    this.overBody.replaceChildren(
+      h('div', { class: 'big-score' }, String(info.score)),
+      h('div', { class: 'over-line' }, info.newBest ? 'New Best!' : `Best ${info.best}`),
+      h('div', { class: 'over-stats' }, h('span', {}, `${info.rows} m`), h('span', {}, `◆ ${info.gems}`)),
     );
-    const btns = [button('Retry', () => { this.hd.click(); this.hd.restartCourse(); }, 'primary')];
-    if (info.seed !== null) btns.push(button('Next Seed', () => { this.hd.click(); this.hd.playSeed(info.seed! + 1); }));
-    btns.push(button('Main Menu', () => { this.hd.click(); this.hd.toMenu(); }));
-    this.clearButtons.replaceChildren(...btns);
-    this.clear.classList.remove('hidden');
+    this.over.classList.remove('hidden');
   }
 
   hideAll(): void {
     this.start.classList.add('hidden');
     this.pause.classList.add('hidden');
-    this.clear.classList.add('hidden');
+    this.over.classList.add('hidden');
   }
 }

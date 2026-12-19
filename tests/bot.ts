@@ -1,235 +1,82 @@
-// Scripted player that clears a course through the real simulation using only SimInput:
-// it plans cube moves with the solver and keeps the character riding on top of the cube
-// (jump, roll while airborne, land on the new top), dismounting under ceilings and using the
-// launch face to climb walls.
-import type { CubeCommand } from '../src/game/cube';
-import { CubeSolver, isLaunchReady, SolverState, SolverStep } from '../src/game/solver';
-import { ROLL_DIRS } from '../src/game/orientation';
-import { NO_INPUT, SimInput, World } from '../src/game/world';
-import { DT } from './helpers';
+// 테스트용 자동 플레이어: 실제 시뮬레이션 입력만 써서 경로를 따라가고 위험을 피한다.
+// 이 봇이 오래 살아남으면 "공정하게 피할 수 있는 게임"이라는 근거가 된다.
+import { FACES, HAZARDS, PLAYER } from '../src/config';
+import { Runner, SimInput } from '../src/game/runner';
 
-export class BotFailure extends Error {}
-class BotDone extends Error {}
+const HALF = 1.5;
 
-export class Bot {
-  ticks = 0;
-  log: string[] = [];
-  private solver: CubeSolver;
-  constructor(readonly w: World, private readonly maxTicks = 60 * 60 * 8) {
-    this.solver = new CubeSolver(w);
+export function botInput(w: Runner): SimInput {
+  const c = w.cube;
+  const r = w.rider;
+  let cube: SimInput['cube'] = null;
+  if (!c.busy) {
+    const want = w.track.pathLane(c.row + 1);
+    if (want !== c.lane && w.track.isSolid(c.row, want)) cube = want < c.lane ? 'left' : 'right';
   }
 
-  private step(inp: Partial<SimInput> = {}): void {
-    if (this.w.finished) throw new BotDone();
-    if (this.ticks++ > this.maxTicks) throw new BotFailure('timeout');
-    const deathsBefore = this.w.deaths;
-    this.w.step(DT, { ...NO_INPUT, ...inp });
-    this.w.events.length = 0;
-    if (this.w.deaths !== deathsBefore) throw new BotFailure(`died at x=${this.w.player.pos.x.toFixed(2)} y=${this.w.player.pos.y.toFixed(2)} cube=${this.w.cube.cell} (${this.log.slice(-3).join(' | ')})`);
-  }
-
-  private steerTo(tx: number, tz: number, gain = 4): { moveX: number; moveZ: number } {
-    const p = this.w.player.pos;
-    const pl = this.w.player;
-    const ve = pl.ve;
-    // desired total velocity proportional to the error, minus external velocity we cannot control
-    let bx = 0, bz = 0;
-    if (pl.activeFace === 'boost' && pl.ground?.kind === 'cube') {
-      const a = pl.faceArrow(this.w.cube, pl.ground.face, p.clone());
-      if (a) { bx = a.x * 4.2; bz = a.z * 4.2; }
-    }
-    let mx = ((tx - p.x) * gain * 1.35 - ve.x - bx) / 5.4, mz = ((tz - p.z) * gain * 1.35 - ve.z - bz) / 5.4;
-    if (Math.hypot(tx - p.x, tz - p.z) < 0.03 && Math.hypot(ve.x, ve.z) < 0.05) { mx = 0; mz = 0; }
-    const l = Math.hypot(mx, mz);
-    if (l > 1) { mx /= l; mz /= l; }
-    return { moveX: mx, moveZ: mz };
-  }
-
-  private until(cond: () => boolean, inp: () => Partial<SimInput>, max = 600, what = 'wait'): void {
-    let n = 0;
-    while (!cond()) {
-      if (n++ > max) throw new BotFailure(`stuck: ${what} (player ${this.w.player.pos.toArray().map((v) => v.toFixed(2))}, cube ${this.w.cube.cell} ${this.w.cube.mode})`);
-      this.step(inp());
-    }
-  }
-
-  private onCube(): boolean {
-    const pl = this.w.player;
-    return pl.grounded && pl.ground?.kind === 'cube' && Math.abs(pl.pos.y - (this.w.cube.pos.y + 0.5)) < 0.1;
-  }
-
-  private cubeState(): SolverState {
-    const c = this.w.cube;
-    return { x: c.cell[0], y: c.cell[1], z: c.cell[2], s: c.state };
-  }
-
-  private hasCeiling(x: number, z: number, y: number): boolean {
-    return this.w.staticBoxes.some((b) => b.kind === 'ceiling' && x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ && b.minY < y + 2.2 && b.minY > y);
-  }
-
-  private floorTop(x: number, z: number): number | null {
-    let best: number | null = null;
-    for (const b of this.w.staticBoxes)
-      if ((b.kind === 'ground') && x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ) best = best === null ? b.maxY : Math.max(best, b.maxY);
-    return best;
-  }
-
-  /** Get the character standing centered on top of the idle cube. */
-  mount(): void {
-    if (this.onCube()) return this.center();
-    const c = this.w.cube;
-    this.log.push('mount');
-    // approach to within ~0.9 of the cube center, then jump and steer onto it
-    this.until(() => {
-      const p = this.w.player.pos;
-      return Math.hypot(p.x - c.pos.x, p.z - c.pos.z) < 1.0 && this.w.player.grounded;
-    }, () => this.steerTo(c.pos.x - 0.95 * Math.sign(c.pos.x - this.w.player.pos.x || 1), c.pos.z), 600, 'approach cube');
-    this.step({ jumpPressed: true, ...this.steerTo(c.pos.x, c.pos.z) });
-    this.until(() => this.onCube(), () => this.steerTo(c.pos.x, c.pos.z), 120, 'land on cube');
-    this.center();
-  }
-
-  private center(): void {
-    const c = this.w.cube;
-    let n = 0;
-    while (n++ < 150 && Math.hypot(this.w.player.pos.x - c.pos.x, this.w.player.pos.z - c.pos.z) > 0.08) this.step(this.steerTo(c.pos.x, c.pos.z));
-    for (let i = 0; i < 4; i++) this.step(this.steerTo(c.pos.x, c.pos.z));
-  }
-
-  /** Wait until the roll target is supported (a platform docked there) when the cube needs it. */
-  private waitDock(x: number, y: number, z: number): void {
-    const c = this.w.cube;
-    const isDock = this.w.platforms.some((p) => [p.def.a, p.def.b].some((d) => d[0] === x && d[1] === y && d[2] === z));
-    const staticSupport = this.w.supportAt(x, y, z, true);
-    const needSupport = isDock || (!staticSupport && c.carrier);
-    if (!needSupport) return;
-    this.until(() => {
-      const s = this.w.supportAt(x, y, z);
-      const fresh = !s || !s.platform || s.platform.dockRemaining() > 0.9;
-      const car = !c.carrier || (c.carrier.dockIndex() >= 0 && c.carrier.dockRemaining() > 0.9);
-      return !!s && fresh && car;
-    }, () => this.steerTo(c.pos.x, c.pos.z), 1200, 'platform dock');
-  }
-
-  private doCmd(cmd: CubeCommand, ride: boolean): void {
-    const c = this.w.cube;
-    const moves = c.moves;
-    if (ride) this.center();
-    if (c.carrier && cmd.type === 'yaw') this.until(() => c.carrier!.dockIndex() >= 0 && c.carrier!.dockRemaining() > 0.9, () => this.steerTo(c.pos.x, c.pos.z), 900, 'carrier dock');
-    if (cmd.type === 'yaw') {
-      this.log.push(`yaw ${cmd.right ? 'R' : 'L'}`);
-      this.step({ cubeCommand: cmd });
-      this.until(() => c.moves > moves && c.mode === 'idle', () => (ride ? this.steerTo(c.pos.x, c.pos.z) : {}), 120, 'yaw');
-      if (ride) this.center();
-      return;
-    }
-    const d = ROLL_DIRS[cmd.dir];
-    const tx = c.cell[0] + d[0], tz = c.cell[2] + d[2];
-    this.log.push(`roll ${cmd.dir} -> ${tx},${tz}`);
-    this.waitDock(tx, c.cell[1], tz);
-    if (!ride) {
-      this.step({ cubeCommand: cmd });
-      this.until(() => c.moves > moves && c.mode === 'idle', () => ({}), 240, 'roll');
-      return;
-    }
-    this.step({ jumpPressed: true, ...this.steerTo(c.pos.x, c.pos.z) });
-    for (let i = 0; i < 3; i++) this.step(this.steerTo(c.pos.x, c.pos.z));
-    this.step({ cubeCommand: cmd, ...this.steerTo(tx, tz) });
-    this.until(() => c.moves > moves && c.mode === 'idle' && this.w.player.grounded, () => this.steerTo(tx, tz), 240, 'ride roll');
-    if (!this.onCube()) { this.log.push('missed landing, remount'); this.mount(); }
-    this.center();
-  }
-
-  /** Move the character beside the cube's target cell (walk mode). */
-  private sideSpot(x: number, z: number, avoidZ: number[]): [number, number] {
-    for (const dz of [1, -1, 2, -2]) {
-      const sz = z + dz;
-      if (sz < 0 || sz > 4 || avoidZ.includes(sz)) continue;
-      if (this.floorTop(x, sz) === this.w.cube.cell[1]) return [x, sz];
-    }
-    return [x - 1, z];
-  }
-
-  private execute(steps: SolverStep[], until?: (s: SolverState) => boolean): void {
-    const c = this.w.cube;
-    for (const st of steps) {
-      if (until && until(this.cubeState())) return;
-      if (st.kind === 'ride') {
-        const p = this.w.platforms[st.platform];
-        this.log.push(`ride ${st.platform}`);
-        if (!this.hasCeiling(c.cell[0], c.cell[2], c.cell[1])) this.mount();
-        this.until(() => p.dockIndex() === st.toDock && c.mode === 'idle', () => (this.onCube() ? this.steerTo(c.pos.x, c.pos.z) : {}), 900, 'ride');
-        continue;
+  // 목표 지점: 떨어질 불덩이에서 먼 곳, 되도록 가운데.
+  let best = { u: 0, v: 0, s: -Infinity };
+  for (let iu = -4; iu <= 4; iu++)
+    for (let iv = -4; iv <= 4; iv++) {
+      const u = (iu / 4) * (HALF - 0.55), v = (iv / 4) * (HALF - 0.55);
+      let s = -0.15 * Math.hypot(u, v) - 0.08 * Math.hypot(u - r.u, v - r.v);
+      for (const f of w.fireballs) {
+        const d = Math.hypot(u - f.u, v - f.v);
+        if (d < HAZARDS.fireballRadius + PLAYER.radius + 0.35) s -= 10 - d;
       }
-      const cmd = st.cmd;
-      let tx = c.cell[0], tz = c.cell[2];
-      if (cmd.type === 'roll') { tx += ROLL_DIRS[cmd.dir][0]; tz += ROLL_DIRS[cmd.dir][2]; }
-      const walk = this.hasCeiling(c.cell[0], c.cell[2], c.cell[1]) || this.hasCeiling(tx, tz, c.cell[1]);
-      if (walk) {
-        if (this.onCube()) {
-          const [sx, sz] = this.sideSpot(c.cell[0], c.cell[2], [c.cell[2], tz]);
-          this.log.push('dismount');
-          // hop off (a magnet top does not let you walk off its edge)
-          this.step({ jumpPressed: true, ...this.steerTo(sx, sz) });
-          this.until(() => this.w.player.grounded && this.w.player.ground?.kind !== 'cube' && Math.hypot(this.w.player.pos.x - sx, this.w.player.pos.z - sz) < 0.15,
-            () => this.steerTo(sx, sz), 300, 'dismount');
-        }
-        const [sx, sz] = this.sideSpot(tx, tz, [c.cell[2], tz]);
-        this.until(() => Math.hypot(this.w.player.pos.x - sx, this.w.player.pos.z - sz) < 0.2, () => this.steerTo(sx, sz), 300, 'side walk');
-        this.doCmd(cmd, false);
-      } else {
-        this.mount();
-        this.doCmd(cmd, true);
+      for (const f of w.flames) {
+        const d = ((f.axis === 0 ? u : v) - f.pos) * f.sign;
+        const me = ((f.axis === 0 ? r.u : r.v) - f.pos) * f.sign;
+        if ((me < 0 || !r.grounded) && d > -0.6) s -= 12; // 이미 넘은 불길 쪽으로 다시 가지 않는다
       }
+      if (s > best.s) best = { u, v, s };
     }
+  const kind = w.topKind;
+  const accel = kind === 'ice' ? FACES.ice.accel : PLAYER.groundAccel;
+  // 멈추는 데 필요한 거리만큼 미리 감속한다.
+  const sp = Math.hypot(r.vu, r.vv);
+  const stop = r.grounded && sp > 0 ? (sp / (2 * accel)) : 0;
+  const ex = best.u - (r.u + r.vu * stop), ez = best.v - (r.v + r.vv * stop);
+  // 원하는 속도 (목표까지 비례), 바람/벨트가 미는 만큼 빼서 입력으로 바꾼다.
+  const maxV = PLAYER.moveSpeed * (kind === 'speed' ? FACES.speed.speedMul : 1);
+  let dvx = ex * 8, dvz = ez * 8;
+  const dl = Math.hypot(dvx, dvz);
+  if (dl > maxV) { dvx = (dvx / dl) * maxV; dvz = (dvz / dl) * maxV; }
+  const a = w.arrow();
+  if (a && (kind === 'wind' || (kind === 'belt' && r.grounded))) {
+    const push = kind === 'wind' ? FACES.wind.speed : FACES.belt.speed;
+    dvx -= a[0] * push;
+    dvz -= a[1] * push;
   }
+  let mx = dvx / maxV, mz = dvz / maxV;
+  const l = Math.hypot(mx, mz);
+  if (l > 1) { mx /= l; mz /= l; }
 
-  private plan(goal: (s: SolverState) => boolean): SolverStep[] {
-    const r = this.solver.search(this.cubeState(), goal);
-    if (!r) throw new BotFailure(`no cube path from ${JSON.stringify(this.cubeState())}`);
-    return r.steps;
+  // 점프: 불길이 닿기 직전, 가시가 솟기 직전.
+  const v0 = PLAYER.jumpVelocity;
+  const g = PLAYER.gravity;
+  const H = HAZARDS.flameHeight + 0.02;
+  const rise = (v0 - Math.sqrt(v0 * v0 - 2 * g * H)) / g;
+  let jump = false;
+  for (const f of w.flames) {
+    const p = f.axis === 0 ? r.u : r.v;
+    const dist = (p - f.pos) * f.sign - (PLAYER.radius + 0.05);
+    const closing = HAZARDS.flameSpeed - (f.axis === 0 ? r.vu : r.vv) * f.sign;
+    const tArrive = Math.max(0, HAZARDS.flameWarn - f.t) + dist / Math.max(1, closing);
+    // 공중에서 내려오는 중이면 착지 시간까지 더해서 미리 누른다 (점프 입력은 잠깐 기억된다).
+    const land = r.grounded || (kind === 'bounce' && r.h < FACES.bounce.jumpBelow) ? 0 : (r.vh + Math.sqrt(Math.max(0, r.vh * r.vh + 2 * g * r.h))) / g;
+    if (dist > -0.2 && tArrive <= land + rise + 1 / 30 && land < 0.1) jump = true;
+    // 통통 면에서는 높이 뛰면 오래 떠 있으니 일찍 뛰어도 된다.
+    if (kind === 'bounce' && r.h < FACES.bounce.jumpBelow && dist > -0.2 && tArrive < 0.4) jump = true;
   }
+  return { moveX: mx, moveZ: mz, jumpPressed: jump, cube };
+}
 
-  /** Clear the whole course. Throws BotFailure if something goes wrong. */
-  clear(): void {
-    try {
-      this.clearInner();
-    } catch (e) {
-      if (!(e instanceof BotDone)) throw e;
-    }
+export function runBot(seed: number, maxRows: number, maxTicks = 60 * 600): Runner {
+  const w = new Runner(seed);
+  while (w.alive && w.rows < maxRows && w.ticks < maxTicks) {
+    w.step(1 / 60, botInput(w));
+    w.events.length = 0;
   }
-
-  private clearInner(): void {
-    const w = this.w;
-    for (const m of w.course.modules) {
-      if (m.id !== 'wall') continue;
-      const take = m.x0 + 3;
-      const tunnel = this.tunnelLane(m.x0 + 5);
-      // 1) bring the cube to the take-off column with the launch face ready (prefer a non-tunnel lane)
-      const ready = (s: SolverState) => s.x === take && s.y === m.height && isLaunchReady(s.s) && s.z !== tunnel;
-      this.execute(this.plan(ready));
-      this.mount();
-      // 2) launch onto the wall
-      this.log.push('launch');
-      this.step({ jumpPressed: true, moveX: 1 });
-      this.until(() => w.player.grounded && w.player.pos.y > m.height + 2.9, () => ({ moveX: w.player.pos.x < m.x0 + 5 ? 1 : 0 }), 120, 'reach wall top');
-      // 3) walk across, avoiding the tunnel exit lane, and step down beyond it
-      const side = tunnel >= 2 ? tunnel - 2 : tunnel + 2;
-      this.until(() => Math.abs(w.player.pos.z - side) < 0.15, () => this.steerTo(m.x0 + 6, side), 300, 'wall lane');
-      this.until(() => w.player.grounded && w.player.pos.x > m.x0 + 8.3 && w.player.pos.y < m.height + 0.1, () => this.steerTo(m.x0 + 9, side), 300, 'step down');
-      // 4) cube through the tunnel (walk mode: character stays put)
-      const through = this.plan((s) => s.x >= m.x0 + 8);
-      this.log.push('tunnel');
-      for (const st of through) if (st.kind === 'cmd') this.doCmd(st.cmd, false);
-    }
-    const g = w.course.goal;
-    this.execute(this.plan((s) => s.x >= g.x0 + 1 && s.x <= g.x1 && s.y === g.height));
-    this.mount();
-    this.until(() => w.finished, () => ({}), 120, 'finish');
-  }
-
-  private tunnelLane(x: number): number {
-    for (let z = 0; z <= 4; z++) if (this.w.staticBoxes.some((b) => b.kind === 'hazard' && x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ)) return z;
-    return 2;
-  }
+  return w;
 }

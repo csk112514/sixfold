@@ -1,38 +1,31 @@
 import './style.css';
-import { CUBE, SIM } from './config';
+import { SIM } from './config';
 import { Audio } from './core/audio';
 import { Action, Input } from './core/input';
 import { FixedLoop } from './core/loop';
 import { storage } from './core/storage';
-import type { CubeCommand } from './game/cube';
-import { baseCourse, CourseData, generateCourse } from './game/course';
-import { CUBE_FACES, FACE_INFO } from './game/faces';
-import { RollDir } from './game/orientation';
-import { NO_INPUT, SimEvent, SimInput, World } from './game/world';
+import { FACE_INFO } from './game/faces';
+import { CubeCmd, NO_INPUT, Runner, SimEvent, SimInput } from './game/runner';
 import { GameView } from './render/scene';
 import { Hud } from './ui/hud';
-import { Menus, Options, RecordEntry } from './ui/menus';
+import { Menus, Options, Records } from './ui/menus';
 
-type State = 'menu' | 'playing' | 'paused' | 'cleared';
+type State = 'menu' | 'playing' | 'paused' | 'over';
 
-const RECORDS_KEY = 'sixfold.records.v1';
+const RECORDS_KEY = 'sixfold.run.v1';
 const OPTIONS_KEY = 'sixfold.options.v1';
 
-const ROLL_OF: Partial<Record<Action, RollDir>> = { rollRight: 0, rollLeft: 1, rollUp: 2, rollDown: 3 };
+const CUBE_OF: Partial<Record<Action, CubeCmd>> = {
+  rollLeft: 'left', rollRight: 'right', rollUp: 'forward', yawLeft: 'yawLeft', yawRight: 'yawRight',
+};
 
-function cubeCommandOf(a: Action | null, allowYaw = true): CubeCommand | null {
-  if (!a) return null;
-  const d = ROLL_OF[a];
-  if (d !== undefined) return { type: 'roll', dir: d };
-  if (!allowYaw) return null;
-  if (a === 'yawLeft') return { type: 'yaw', right: false };
-  if (a === 'yawRight') return { type: 'yaw', right: true };
-  return null;
-}
+const DEATH_TEXT: Record<string, string> = {
+  fell: 'Into the lava', cube: 'Cube sank', fireball: 'Burned', flame: 'Scorched',
+};
 
 class Game {
   private state: State = 'menu';
-  private world: World;
+  private world: Runner;
   private readonly view: GameView;
   private readonly hud: Hud;
   private readonly menus: Menus;
@@ -40,14 +33,14 @@ class Game {
   private readonly audio = new Audio();
   private readonly loop: FixedLoop;
   private options: Options;
-  private records: Record<string, RecordEntry>;
-  private effectTimer = 0;
-  private lastFace: string | null = null;
+  private records: Records;
   private fps = { frames: 0, time: 0, value: 0 };
+  /** 테스트에서 시드를 고정할 때만 쓴다. */
+  nextSeed: number | null = null;
 
   constructor(private readonly root: HTMLElement) {
     this.options = { shake: true, lowQuality: false, volume: 0.6, ...storage.getJSON<Partial<Options>>(OPTIONS_KEY, {}) };
-    this.records = storage.getJSON<Record<string, RecordEntry>>(RECORDS_KEY, {});
+    this.records = { best: 0, bestGems: 0, runs: 0, ...storage.getJSON<Partial<Records>>(RECORDS_KEY, {}) };
 
     const stage = document.createElement('div');
     stage.className = 'stage';
@@ -56,11 +49,8 @@ class Game {
     this.hud = new Hud(root);
     this.hud.screenAngle = (dx, dz) => this.view.screenAngleOf(dx, dz);
     this.menus = new Menus(root, {
-      playBase: () => this.play(baseCourse()),
-      playSeed: (s) => this.play(generateCourse(s)),
+      play: () => this.play(),
       resume: () => this.resume(),
-      restartCheckpoint: () => { this.world.respawn(); this.resume(); },
-      restartCourse: () => this.play(this.world.course),
       toMenu: () => this.toMenu(),
       optionsChanged: (o) => this.applyOptions(o),
       click: () => { this.audio.unlock(); this.audio.play('click'); },
@@ -72,13 +62,14 @@ class Game {
       if (a === 'pause') {
         if (this.state === 'playing') this.pause();
         else if (this.state === 'paused') this.resume();
-      }
+      } else if (a === 'restart' && this.state === 'over') this.play();
+      else if (a === 'jump' && this.state === 'over' && this.world.over) this.play();
     };
     root.addEventListener('pointerdown', () => { this.audio.unlock(); root.focus(); });
     window.addEventListener('blur', () => this.autoPause());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.autoPause(); });
 
-    this.world = new World(baseCourse());
+    this.world = new Runner(1);
     this.view.setWorld(this.world);
     this.applyOptions(this.options);
 
@@ -103,8 +94,9 @@ class Game {
     storage.setJSON(OPTIONS_KEY, o);
   }
 
-  play(course: CourseData): void {
-    this.world = new World(course);
+  play(): void {
+    const seed = this.nextSeed ?? 1 + Math.floor(Math.random() * 1e9);
+    this.world = new Runner(seed);
     this.view.setWorld(this.world);
     this.hud.reset();
     this.hud.show(true);
@@ -113,7 +105,6 @@ class Game {
     this.state = 'playing';
     this.loop.resetClock();
     this.root.focus();
-    this.hud.toast(course.name, 1.4);
   }
 
   private toMenu(): void {
@@ -154,21 +145,30 @@ class Game {
     if (i.isDown('moveUp')) mz -= 1;
     const l = Math.hypot(mx, mz);
     if (l > 0) { mx /= l; mz /= l; }
-    return {
-      moveX: mx,
-      moveZ: mz,
-      jumpPressed: i.wasPressed('jump'),
-      cubeCommand: cubeCommandOf(i.latestPressedCube()),
-      cubeHeld: CUBE.holdToRepeat ? cubeCommandOf(i.latestHeld(), false) : null,
-      restart: i.wasPressed('restart'),
-    };
+    const a = i.latestPressedCube();
+    return { moveX: mx, moveZ: mz, jumpPressed: i.wasPressed('jump'), cube: a ? CUBE_OF[a] ?? null : null };
   }
 
   private step(dt: number): void {
-    if (this.state !== 'playing') {
-      if (this.state === 'menu' || this.state === 'cleared') this.world.step(dt, NO_INPUT);
+    if (this.state === 'menu') {
+      // 메뉴 뒤에서는 큐브가 혼자 굴러간다 (위험 없이 보기만).
+      if (!this.world.alive || this.world.rows > 400) { this.world = new Runner(1); this.view.setWorld(this.world); }
+      // 메뉴 뒤 화면: 경로를 따라 굴리고 캐릭터는 가운데에 세워 둔다.
+      const w = this.world;
+      let cube: CubeCmd | null = null;
+      if (!w.cube.busy) {
+        const want = w.track.pathLane(w.cube.row + 1);
+        if (want !== w.cube.lane) cube = want < w.cube.lane ? 'left' : 'right';
+      }
+      const r = w.rider;
+      r.u = r.v = r.vu = r.vv = 0;
+      w.fireballs.length = 0;
+      w.flames.length = 0;
+      w.step(dt, { ...NO_INPUT, cube });
+      w.events.length = 0;
       return;
     }
+    if (this.state !== 'playing') return;
     const inp = this.readInput();
     this.input.consume();
     this.world.step(dt, inp);
@@ -179,89 +179,62 @@ class Game {
   private onEvent(e: SimEvent): void {
     const fx = this.view.effects;
     switch (e.type) {
-      case 'cubeSettle':
+      case 'settle':
         if (e.move === 'roll') {
           this.audio.play('thud');
-          this.view.addShake(0.06);
-          fx.burst(e.x, e.y - 0.45, e.z, 8, 0xcfd6ea, 2.2, { up: 0.6, life: 0.35 });
+          this.view.addShake(0.08);
+          fx.burst(e.x, 0.1, e.z, 10, 0xffb36b, 3, { up: 0.6, life: 0.4, size: 0.12 });
         } else this.audio.play('yaw');
         break;
-      case 'cubeLand':
-        this.audio.play('thud', Math.min(1.4, 0.6 + e.speed * 0.08));
-        this.view.addShake(0.1);
-        fx.burst(e.x, e.y - 0.45, e.z, 12, 0xcfd6ea, 3, { up: 0.6 });
-        break;
-      case 'cubeBlocked':
-        this.audio.play('blocked');
+      case 'face':
+        if (e.kind !== 'normal') this.audio.play('boost');
         break;
       case 'jump':
-        if (e.face === 'jump') {
-          this.audio.play('bigJump');
-          fx.burst(e.x, e.y, e.z, 14, 0x4cd964, 3.5, { up: 1.4 });
-        } else {
-          this.audio.play('jump');
-          fx.burst(e.x, e.y, e.z, 4, 0xffffff, 1.2, { up: 0.4, life: 0.25 });
-        }
+        this.audio.play('jump');
+        fx.burst(e.x, e.y, e.z, 4, 0xffffff, 1.2, { up: 0.4, life: 0.25 });
         break;
       case 'land':
-        if (e.speed > 4) {
-          this.audio.play('land', Math.min(1, e.speed / 12));
-          fx.burst(e.x, e.y + 0.02, e.z, 5, 0xffffff, 1.4, { up: 0.3, life: 0.25 });
-        }
+        if (e.speed > 4) this.audio.play('land', Math.min(1, e.speed / 12));
+        break;
+      case 'impact':
+        this.audio.play('thud', 0.8);
+        this.view.addShake(0.06);
+        fx.burst(e.x, e.y + 0.1, e.z, 16, 0xff7a1a, 3.5, { up: 1.2, life: 0.5, size: 0.12 });
         break;
       case 'gem':
         this.audio.play('gem');
-        fx.burst(e.x, e.y, e.z, 14, 0xffe066, 2.5, { up: 1, gravity: 3 });
+        fx.burst(e.x, e.y, e.z, 14, 0x7ff3ff, 2.5, { up: 1, gravity: 3 });
         break;
-      case 'checkpoint':
-        this.audio.play('checkpoint');
-        this.view.updateGates();
-        this.hud.toast(`Checkpoint ${e.index + 1}`);
-        break;
-      case 'death': {
+      case 'death':
         this.audio.play('death');
-        this.view.addShake(0.12);
-        const p = e.cause === 'cube' ? this.world.cube.pos : this.world.player.pos;
-        fx.burst(p.x, Math.max(p.y, this.world.killY + 1), p.z, 18, 0xff4466, 3, { up: 1 });
-        this.hud.toast(e.cause === 'hazard' ? 'Zapped!' : e.cause === 'cube' ? 'Cube lost' : 'Fell', 1);
+        this.view.addShake(0.2);
+        fx.burst(e.x, Math.max(e.y, 0.5), e.z, 22, 0xff4422, 3.5, { up: 1.2 });
+        this.hud.toast(DEATH_TEXT[e.cause] ?? '', 1.1);
         break;
-      }
-      case 'respawn':
-        this.input.clear();
-        this.view.snapCamera();
-        break;
-      case 'clear':
-        this.onClear(e.time, e.gems);
+      case 'gameOver':
+        this.onGameOver();
         break;
       default:
         break;
     }
   }
 
-  private onClear(time: number, gems: number): void {
-    this.state = 'cleared';
-    this.audio.play('clear');
-    const id = this.world.course.id;
-    const prev = this.records[id];
-    const newRecord = !prev || time < prev.best;
-    this.records[id] = {
-      best: newRecord ? time : prev.best,
-      gems: Math.max(prev?.gems ?? 0, gems),
-      clears: (prev?.clears ?? 0) + 1,
+  private onGameOver(): void {
+    this.state = 'over';
+    const w = this.world;
+    const newBest = w.score > this.records.best;
+    this.records = {
+      best: Math.max(this.records.best, w.score),
+      bestGems: Math.max(this.records.bestGems, w.gemCount),
+      runs: this.records.runs + 1,
     };
     storage.setJSON(RECORDS_KEY, this.records);
     this.hud.show(false);
-    this.menus.showClear({
-      time, gems, totalGems: this.world.course.gems.length, best: this.records[id].best, newRecord,
-      deaths: this.world.deaths, seed: this.world.course.seed,
-    });
+    this.menus.showOver({ score: w.score, rows: w.rows, gems: w.gemCount, best: this.records.best, newBest });
   }
 
   private render(alpha: number, dt: number): void {
-    if (this.state === 'playing') {
-      this.hud.update(this.world, dt);
-      this.continuousEffects(dt);
-    }
+    if (this.state === 'playing') this.hud.update(this.world, this.records.best, dt);
     this.view.render(this.state === 'paused' ? 1 : alpha, this.state === 'paused' ? 0 : dt);
     this.fps.frames++;
     this.fps.time += dt;
@@ -272,36 +245,21 @@ class Game {
     }
   }
 
-  private continuousEffects(dt: number): void {
-    const pl = this.world.player;
-    const f = pl.activeFace;
-    if (f !== this.lastFace) {
-      if (f === 'boost' || f === 'wind') this.audio.play('boost');
-      this.lastFace = f;
-    }
-    this.effectTimer -= dt;
-    if ((f === 'boost' || f === 'wind') && this.effectTimer <= 0 && pl.ground && pl.ground.kind === 'cube') {
-      this.effectTimer = 0.07;
-      const v = pl.faceArrow(this.world.cube, pl.ground.face, pl.prevPos.clone());
-      if (v) {
-        const color = parseInt(FACE_INFO[f].color.slice(1), 16);
-        this.view.effects.burst(pl.pos.x - v.x * 0.3, pl.pos.y + 0.1, pl.pos.z - v.z * 0.3, 2, color, 3, { dir: [v.x, v.z], up: 0.2, gravity: 0, life: 0.3 });
-      }
-    }
-  }
-
-  /** Read-only snapshot for automated browser tests. */
+  /** 자동 브라우저 테스트용 읽기 전용 상태. */
   debug() {
     const w = this.world;
     return {
       state: this.state,
-      course: w.course.id,
-      cube: { cell: [...w.cube.cell], state: w.cube.state, mode: w.cube.mode, top: CUBE_FACES[w.cube.top].kind },
-      player: { x: w.player.pos.x, y: w.player.pos.y, z: w.player.pos.z, grounded: w.player.grounded },
-      elapsed: w.elapsed,
-      deaths: w.deaths,
-      checkpoint: w.checkpoint,
-      finished: w.finished,
+      seed: w.seed,
+      alive: w.alive,
+      over: w.over,
+      cause: w.cause,
+      score: w.score,
+      rows: w.rows,
+      gems: w.gemCount,
+      cube: { row: w.cube.row, lane: w.cube.lane, state: w.cube.state, mode: w.cube.mode, top: w.topKind, label: FACE_INFO[w.topKind].label },
+      rider: { u: w.rider.u, v: w.rider.v, h: w.rider.h, x: w.rider.world.x, y: w.rider.world.y, z: w.rider.world.z, attached: w.rider.attached },
+      hazards: { fireballs: w.fireballs.length, flames: w.flames.length, gems: w.gems.length },
       ticks: w.ticks,
       drawCalls: this.view.drawCalls,
       fps: this.fps.value,
@@ -315,7 +273,6 @@ const root = document.getElementById('app')!;
 const game = new Game(root);
 (window as unknown as { __sixfold: unknown }).__sixfold = {
   debug: () => game.debug(),
-  playBase: () => game.play(baseCourse()),
-  playSeed: (s: number) => game.play(generateCourse(s)),
-  world: () => (game as unknown as { world: World }).world,
+  play: (seed?: number) => { game.nextSeed = seed ?? null; game.play(); },
+  world: () => (game as unknown as { world: Runner }).world,
 };
