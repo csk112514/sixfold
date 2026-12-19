@@ -71,7 +71,7 @@ describe('runner', () => {
     const w = new Runner(1);
     steps(w, 1, { ...NO_INPUT, jumpPressed: true });
     expect(w.rider.grounded).toBe(false);
-    steps(w, 50);
+    steps(w, 80);
     expect(w.rider.grounded).toBe(true);
   });
 

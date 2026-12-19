@@ -31,8 +31,8 @@ export const CUBE = {
   /** 큐브 한 변 = 타일 한 칸. */
   size: 3,
   /** 앞으로 / 옆으로 구르기, 제자리 돌리기 시간. */
-  roll: 0.3,
-  sideRoll: 0.3,
+  roll: 0.45,
+  sideRoll: 0.45,
   yaw: 0.18,
   /** 용암으로 떨어질 때 가속도. */
   fallGravity: 22,
@@ -42,7 +42,7 @@ export const CUBE = {
 export const COLLAPSE = {
   startRow: -4,
   speedStart: 0.3,
-  speedMax: 0.8,
+  speedMax: 0.7,
   /** 큐브보다 이만큼 넘게 뒤처지지는 않는다 (멀리 달아나도 압박 유지). */
   maxLead: 7,
   /** 큐브가 선 줄 + 이 값까지 가라앉으면 큐브도 빠진다. */
@@ -54,10 +54,10 @@ export const PLAYER = {
   height: 0.9,
   moveSpeed: 5.0,
   groundAccel: 50,
-  airAccel: 24,
+  airAccel: 40,
   gravity: 18,
   maxFallSpeed: 25,
-  jumpVelocity: 7.6,
+  jumpVelocity: 9.6,
   coyoteTime: 0.1,
   jumpBuffer: 0.12,
   /** 서 있는 표면이 이만큼 안쪽으로 꺼지는 것까지는 붙어서 따라간다. */
@@ -69,7 +69,7 @@ export const FACES = {
   wind: { speed: 2.2, accel: 9 },
   belt: { speed: 2.2 },
   /** 통통: 착지하면 저절로 다시 튀어 오른다. 점프도 더 높다. */
-  bounce: { velocity: 4, jumpMul: 1.2, jumpBelow: 0.45 },
+  bounce: { velocity: 4, jumpMul: 1.1, jumpBelow: 0.45 },
   /** 질주: 훨씬 빨리 달린다. */
   speed: { speedMul: 1.75 },
 };

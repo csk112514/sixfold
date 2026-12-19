@@ -27,7 +27,7 @@ export function botInput(w: Runner): SimInput {
     tv = d[1] * 0.95;
     const ready = Math.hypot(r.u - tu, r.v - tv) < 0.3 && (r.grounded || r.h < 0.3) && Math.hypot(r.vu, r.vv) < 3;
     const fireSoon = w.fireballs.some((f) => f.delay - f.t < 0.9);
-    if (ready && !fireSoon && w.flames.every((f) => f.t < HAZARDS.flameWarn - 0.4)) cube = cmd;
+    if (ready && !fireSoon && w.flames.length === 0) cube = cmd;
   }
 
   // 불덩이를 피해 목표 근처에서 가장 안전한 곳
