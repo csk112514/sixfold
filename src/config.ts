@@ -30,17 +30,23 @@ export const TRACK = {
 export const CUBE = {
   /** 큐브 한 변 = 타일 한 칸. */
   size: 3,
-  /** 앞으로 구르는 데 걸리는 시간 (시작 → 최소). */
-  rollStart: 0.34,
-  rollMin: 0.22,
-  /** 옆으로 구르기 / 제자리 돌리기 시간. */
-  sideRoll: 0.24,
+  /** 앞으로 / 옆으로 구르기, 제자리 돌리기 시간. */
+  roll: 0.3,
+  sideRoll: 0.3,
   yaw: 0.18,
-  /** 한 번 구른 뒤 다음 자동 전진까지 기다리는 시간 (시작 → 최소). */
-  waitStart: 0.95,
-  waitMin: 0.3,
   /** 용암으로 떨어질 때 가속도. */
   fallGravity: 22,
+};
+
+/** 뒤에서부터 길이 용암에 가라앉는다 (줄/초). 큐브가 선 칸이 가라앉으면 끝. */
+export const COLLAPSE = {
+  startRow: -4,
+  speedStart: 0.3,
+  speedMax: 0.8,
+  /** 큐브보다 이만큼 넘게 뒤처지지는 않는다 (멀리 달아나도 압박 유지). */
+  maxLead: 7,
+  /** 큐브가 선 줄 + 이 값까지 가라앉으면 큐브도 빠진다. */
+  sinkAt: 0.7,
 };
 
 export const PLAYER = {
@@ -49,21 +55,21 @@ export const PLAYER = {
   moveSpeed: 5.0,
   groundAccel: 50,
   airAccel: 24,
-  gravity: 30,
+  gravity: 18,
   maxFallSpeed: 25,
-  jumpVelocity: 9.0,
+  jumpVelocity: 7.6,
   coyoteTime: 0.1,
   jumpBuffer: 0.12,
-  /** 가장자리 판정: 캐릭터 중심이 면 밖으로 이만큼 나가면 떨어진다. */
-  edgeMargin: 0.02,
+  /** 서 있는 표면이 이만큼 안쪽으로 꺼지는 것까지는 붙어서 따라간다. */
+  groundSnap: 0.35,
 };
 
 export const FACES = {
-  ice: { accel: 5.5, carrySpeed: 1.8, maxEntrySpeed: 3.2 },
+  ice: { accel: 5.5, maxEntrySpeed: 3.2 },
   wind: { speed: 2.2, accel: 9 },
   belt: { speed: 2.2 },
   /** 통통: 착지하면 저절로 다시 튀어 오른다. 점프도 더 높다. */
-  bounce: { velocity: 5, jumpMul: 1.2, jumpBelow: 0.45 },
+  bounce: { velocity: 4, jumpMul: 1.2, jumpBelow: 0.45 },
   /** 질주: 훨씬 빨리 달린다. */
   speed: { speedMul: 1.75 },
 };

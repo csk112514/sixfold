@@ -35,6 +35,7 @@ class Game {
   private options: Options;
   private records: Records;
   private fps = { frames: 0, time: 0, value: 0 };
+  private attract = 1;
   /** 테스트에서 시드를 고정할 때만 쓴다. */
   nextSeed: number | null = null;
 
@@ -152,16 +153,21 @@ class Game {
   private step(dt: number): void {
     if (this.state === 'menu') {
       // 메뉴 뒤에서는 큐브가 혼자 굴러간다 (위험 없이 보기만).
-      if (!this.world.alive || this.world.rows > 400) { this.world = new Runner(1); this.view.setWorld(this.world); }
+      if (!this.world.alive || this.world.rows > 400 || !this.world.rider.attached) { this.world = new Runner(1); this.view.setWorld(this.world); }
       // 메뉴 뒤 화면: 경로를 따라 굴리고 캐릭터는 가운데에 세워 둔다.
       const w = this.world;
+      w.danger = false;
       let cube: CubeCmd | null = null;
-      if (!w.cube.busy) {
+      this.attract -= dt;
+      if (!w.cube.busy && this.attract <= 0) {
+        this.attract = 1.1;
         const want = w.track.pathLane(w.cube.row + 1);
-        if (want !== w.cube.lane) cube = want < w.cube.lane ? 'left' : 'right';
+        cube = want !== w.cube.lane ? (want < w.cube.lane ? 'left' : 'right') : 'forward';
       }
       const r = w.rider;
-      r.u = r.v = r.vu = r.vv = 0;
+      r.u = r.v = r.vu = r.vv = r.vh = 0;
+      r.grounded = true;
+      r.y = w.cube.surfaceAt(w.cube.pos.x, w.cube.pos.z) ?? r.y;
       w.fireballs.length = 0;
       w.flames.length = 0;
       w.step(dt, { ...NO_INPUT, cube });
@@ -260,6 +266,7 @@ class Game {
       cube: { row: w.cube.row, lane: w.cube.lane, state: w.cube.state, mode: w.cube.mode, top: w.topKind, label: FACE_INFO[w.topKind].label },
       rider: { u: w.rider.u, v: w.rider.v, h: w.rider.h, x: w.rider.world.x, y: w.rider.world.y, z: w.rider.world.z, attached: w.rider.attached },
       hazards: { fireballs: w.fireballs.length, flames: w.flames.length, gems: w.gems.length },
+      collapse: w.collapse,
       ticks: w.ticks,
       drawCalls: this.view.drawCalls,
       fps: this.fps.value,

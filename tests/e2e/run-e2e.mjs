@@ -75,16 +75,21 @@ try {
   await frame.click('text=Play');
   await page.waitForTimeout(300);
   check('a run starts from the menu', (await dbg()).state === 'playing');
-  const calm = () => frame.evaluate(() => { const w = window.__sixfold.world(); w.cube.setup(w.cube.row, w.cube.lane, 0); const r = w.rider; r.u = r.v = r.vu = r.vv = 0; });
-  const hold = () => frame.evaluate(() => { window.__sixfold.world().wait = 1e9; }); // 자동 전진 멈춤 (검사용)
+  // 검사용: 캐릭터를 윗면 가운데에 세우고, 큐브 조작 검사 동안에는 죽지 않게 한다.
+  const calm = () => frame.evaluate(() => {
+    const w = window.__sixfold.world();
+    w.cube.setup(w.cube.row, w.cube.lane, 0);
+    const r = w.rider; r.u = r.v = r.vu = r.vv = r.vh = 0; r.y = 3; r.grounded = true; r.attached = true;
+    w.danger = false;
+  });
+  const safe = (on) => frame.evaluate((on) => { const w = window.__sixfold.world(); if (on) w.die = () => {}; else delete w.die; }, on);
 
-  // Auto forward: the cube rolls ahead on its own.
-  const r0 = (await dbg()).rows;
-  await page.waitForTimeout(3200);
-  const r1 = (await dbg()).rows;
-  check('the cube keeps rolling forward on its own', r1 >= r0 + 1, `rows ${r0} -> ${r1}`);
-  await hold();
-  await page.waitForTimeout(500);
+  // The cube does not roll by itself.
+  const r0 = (await dbg()).cube.row;
+  await page.waitForTimeout(1500);
+  check('the cube stays put until you roll it', (await dbg()).cube.row === r0);
+  await safe(true);
+  await calm();
 
   // Scroll prevention + side roll.
   await frame.focus('#app');
@@ -120,7 +125,7 @@ try {
   await page.keyboard.press('ArrowUp');
   await page.waitForTimeout(600);
   check('up arrow rolls forward', (await dbg()).cube.row === f0 + 1);
-  await hold();
+  await safe(false);
 
   // Move + jump at the same time while riding.
   await calm();
@@ -165,6 +170,16 @@ try {
   await page.waitForTimeout(300);
   check('input is cleared after focus loss (no stuck key)', Math.abs((await dbg()).rider.u - pu) < 0.05 && (await dbg()).alive);
 
+  // The rider is not carried: roll without moving and you are left behind into the lava.
+  await calm();
+  const before = await dbg();
+  await page.keyboard.press('ArrowUp');
+  await page.waitForTimeout(150);
+  const mid = await dbg();
+  check('rolling does not carry the rider', Math.abs(mid.rider.z - before.rider.z) < 1e-6 && Math.abs(mid.rider.x - before.rider.x) < 1e-6,
+    `z ${before.rider.z.toFixed(2)} -> ${mid.rider.z.toFixed(2)}`);
+  await page.waitForTimeout(1800);
+
   // Resize: canvas follows the iframe size.
   await page.evaluate(() => { const f = document.getElementById('game'); f.style.width = '640px'; f.style.height = '720px'; });
   await page.waitForTimeout(500);
@@ -175,13 +190,8 @@ try {
   await page.evaluate(() => { const f = document.getElementById('game'); f.style.width = '960px'; f.style.height = '540px'; });
   await page.waitForTimeout(300);
 
-  // Walking off the edge: into the lava, game over, best saved.
-  await page.keyboard.down('KeyD');
-  await page.waitForTimeout(1200);
-  await page.keyboard.up('KeyD');
-  await page.waitForTimeout(1800);
   const go = await dbg();
-  check('walking off the cube drops you into the lava (game over)', go.state === 'over' && go.cause === 'fell', `${go.state} ${go.cause}`);
+  check('left behind = into the lava (game over)', go.state === 'over' && go.cause === 'fell', `${go.state} ${go.cause}`);
   const overShown = await frame.isVisible('text=Game Over');
   const saved = await frame.evaluate(() => localStorage.getItem('sixfold.run.v1'));
   check('game over screen shows and best is saved', overShown && !!saved && JSON.parse(saved).best === go.score && go.score > 0, saved || 'none');

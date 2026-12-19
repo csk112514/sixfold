@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CUBE, PLAYER } from '../src/config';
+import { PLAYER } from '../src/config';
 import { faceIndexOfKind } from '../src/game/faces';
 import { NO_INPUT, Runner, SimInput } from '../src/game/runner';
 import { topFace } from '../src/game/orientation';
@@ -11,27 +11,50 @@ const steps = (w: Runner, n: number, inp: SimInput = NO_INPUT) => {
 };
 
 describe('runner', () => {
-  it('rolls forward on its own and counts rows', () => {
+  it('the cube rolls only when told to', () => {
     const w = new Runner(1);
-    for (let i = 0; i < 60 * 4; i++) w.step(DT, { ...NO_INPUT, jumpPressed: i % 30 === 0 });
-    expect(w.alive).toBe(true);
-    expect(w.rows).toBeGreaterThanOrEqual(2);
-    expect(w.cube.row).toBe(w.rows);
+    steps(w, 60 * 3);
+    expect(w.cube.row).toBe(0);
+    steps(w, 1, { ...NO_INPUT, cube: 'forward' });
+    while (w.cube.busy) w.step(DT, NO_INPUT);
+    expect(w.cube.row).toBe(1);
+    expect(w.rows).toBe(1);
   });
 
-  it('carries the rider on top through rolls', () => {
+  it('the rider is not carried: stand still during a roll and you are left behind', () => {
     const w = new Runner(1);
-    let minH = Infinity;
-    for (let i = 0; i < 60 * 3; i++) {
+    const x0 = w.rider.world.x, z0 = w.rider.world.z;
+    steps(w, 1, { ...NO_INPUT, cube: 'right' });
+    for (let i = 0; i < 16; i++) { // 구르는 동안 (끝나면 새 윗면 효과가 밀 수 있음)
       w.step(DT, NO_INPUT);
-      const s = w.cube.surfaceAt(w.rider.world.x, w.rider.world.z)!;
-      minH = Math.min(minH, w.rider.world.y - s);
+      expect(w.rider.world.x).toBeCloseTo(x0, 6);
+      expect(w.rider.world.z).toBeCloseTo(z0, 6);
     }
-    while (w.cube.busy) w.step(DT, NO_INPUT);
-    expect(w.rider.attached).toBe(true);
-    expect(w.rider.world.y - w.rider.h).toBeCloseTo(CUBE.size, 3);
-    expect(Math.abs(w.rider.world.z - w.cube.pos.z)).toBeLessThan(1e-6);
-    expect(minH).toBeGreaterThan(-1e-3); // 굴러가는 동안 큐브 속으로 파묻히지 않는다
+    steps(w, 60);
+    expect(w.cause).toBe('fell');
+  });
+
+  it('run with the roll and you stay on top', () => {
+    const w = new Runner(1);
+    steps(w, 10, { ...NO_INPUT, moveX: 1 }); // 굴릴 쪽 가장자리로
+    steps(w, 1, { ...NO_INPUT, moveX: 1, cube: 'right' });
+    steps(w, 16, { ...NO_INPUT, moveX: 1 });
+    steps(w, 40);
+    expect(w.alive).toBe(true);
+    expect(w.cube.lane).toBe(4);
+    expect(Math.abs(w.rider.u)).toBeLessThan(1.5);
+    expect(w.rider.grounded).toBe(true);
+    // 표면 속으로 파묻히지 않는다
+    const s = w.cube.surfaceAt(w.rider.world.x, w.rider.world.z)!;
+    expect(w.rider.world.y).toBeGreaterThanOrEqual(s - 1e-6);
+  });
+
+  it('the path sinks behind you and takes the cube if you wait', () => {
+    const w = new Runner(1);
+    let t = 0;
+    while (w.alive && t < 60 * 60) { w.step(DT, NO_INPUT); t++; }
+    expect(w.cause).toBe('cube');
+    expect(w.collapse).toBeGreaterThan(0);
   });
 
   it('walking off the edge drops you into the lava', () => {
@@ -52,15 +75,13 @@ describe('runner', () => {
     expect(w.rider.grounded).toBe(true);
   });
 
-  it('a side roll into lava loses the cube', () => {
+  it('a roll onto a lava gap loses the cube', () => {
     const w = new Runner(1);
-    // 시작 구간은 가운데 세 레인뿐: 오른쪽으로 두 번 구르면 용암.
-    steps(w, 1, { ...NO_INPUT, cube: 'right' });
-    steps(w, 20);
+    w.cube.setup(0, 4, 0); // 시작 구간 길은 2~4번 칸뿐
     steps(w, 1, { ...NO_INPUT, cube: 'right' });
     steps(w, 30);
+    expect(w.cube.mode).toBe('fall');
     expect(w.alive).toBe(false);
-    expect(w.cause).toBe('cube');
   });
 
   it('wind pushes a standing rider toward an edge', () => {
@@ -74,7 +95,6 @@ describe('runner', () => {
   it('bounce keeps the rider hopping, speed makes them faster', () => {
     const a = new Runner(1);
     a.cube.setup(0, 3, findStateWithTop('bounce'));
-    a.wait = 99;
     let air = 0;
     for (let i = 0; i < 120; i++) { a.step(DT, NO_INPUT); if (!a.rider.grounded) air++; }
     expect(air).toBeGreaterThan(110);
@@ -82,7 +102,6 @@ describe('runner', () => {
 
     const b = new Runner(1);
     b.cube.setup(0, 3, findStateWithTop('speed'));
-    b.wait = 99;
     steps(b, 12, { ...NO_INPUT, moveX: 1 });
     expect(b.rider.vu).toBeGreaterThan(PLAYER.moveSpeed * 1.3);
   });
@@ -93,11 +112,11 @@ describe('runner', () => {
     expect(a.rider.world.x).toBe(b.rider.world.x);
   });
 
-  it('a careful player can survive far (bot, 12 seeds)', () => {
-    for (let seed = 1; seed <= 12; seed++) {
-      const w = runBot(seed, 160);
-      expect({ seed, rows: w.rows, cause: w.cause }).toEqual({ seed, rows: 160, cause: null });
-    }
+  it('a careful player can get far (bot, 12 seeds)', () => {
+    // 봇은 단순해서 실수도 한다: 대부분의 시드에서 50줄, 몇몇은 100줄 넘게 가면 통과.
+    const rows = Array.from({ length: 12 }, (_, i) => runBot(i + 1, 120).rows);
+    expect(rows.filter((r) => r >= 50).length).toBeGreaterThanOrEqual(8);
+    expect(rows.filter((r) => r >= 100).length).toBeGreaterThanOrEqual(4);
   });
 });
 

@@ -1,10 +1,12 @@
 // 게임 한 판의 시뮬레이션. 고정 스텝, 시드가 같으면 결과도 같다.
-// 캐릭터와 윗면 위험 요소는 "윗면 좌표"(u = 월드 X, v = 월드 Z, 큐브 중심 기준, h = 윗면 위 높이)로 계산한다.
-// 큐브가 구르는 동안에도 캐릭터는 윗면 좌표 그대로 실려 가고, 화면에서는 굴러가는 큐브 표면 높이를 더해 보여 준다.
+// 큐브는 플레이어가 누를 때만 구른다. 대신 뒤쪽 길이 점점 빨라지며 용암에 가라앉는다.
+// 캐릭터 위치는 큐브 중심 기준 (u = 월드 X, v = 월드 Z)과 월드 높이 y로 둔다. 큐브가 굴러도 캐릭터는
+// 월드에서 제자리에 남는다 (u, v에서 큐브 이동량을 뺀다). 발밑 높이는 굴러가는 큐브의 실제 표면이다.
+// 윗면 위험 요소는 윗면 좌표로 계산한다.
 import { Vector3 } from 'three';
-import { CUBE, FACES, HAZARDS, PLAYER, RENDER, SCORE } from '../config';
+import { COLLAPSE, CUBE, FACES, HAZARDS, PLAYER, RENDER, SCORE } from '../config';
 import { CUBE_FACES, FaceKind } from './faces';
-import { ROLL_DIRS, RollDir, toWorld } from './orientation';
+import { RollDir, toWorld } from './orientation';
 import { RunCube } from './runcube';
 import { CENTER_LANE, difficulty, mulberry32, Track } from './track';
 
@@ -32,6 +34,7 @@ export type SimEvent =
   | { type: 'death'; cause: DeathCause; x: number; y: number; z: number }
   | { type: 'gameOver' };
 
+/** 위치는 큐브 중심 기준 상대 좌표지만 큐브가 움직이면 보정해서 월드에 고정된다. */
 export interface Fireball { u: number; v: number; t: number; delay: number }
 export interface Flame { axis: 0 | 1; sign: 1 | -1; t: number; pos: number }
 export interface Gem { u: number; v: number; life: number; age: number }
@@ -42,6 +45,9 @@ const HALF = CUBE.size / 2;
 export class Rider {
   u = 0;
   v = 0;
+  /** 월드 높이. */
+  y: number = CUBE.size;
+  /** 발밑 표면 위 높이 (표면이 없으면 정지 윗면 높이 기준). */
   h = 0;
   vu = 0;
   vv = 0;
@@ -74,8 +80,10 @@ export class Runner {
   ticks = 0;
   rows = 0;
   gemCount = 0;
-  /** 다음 자동 전진까지 남은 시간. */
-  wait: number;
+  /** 가라앉은 길의 앞 끝 (줄 단위, 소수). 이 값보다 작은 줄은 용암 속. */
+  collapse: number = COLLAPSE.startRow;
+  /** false면 길이 가라앉지 않고 위험 요소도 없다 (메뉴 배경용). */
+  danger = true;
   private pending: { cmd: CubeCmd; life: number } | null = null;
   private deathTimer = 0;
   private fireTimer: number = HAZARDS.fireballGapStart;
@@ -88,7 +96,6 @@ export class Runner {
     this.track = new Track(seed);
     this.rng = mulberry32(seed * 7919 + 17);
     this.cube.setup(0, CENTER_LANE, 0);
-    this.wait = CUBE.waitStart + 0.6;
     this.updateRiderWorld();
     this.rider.prevWorld.copy(this.rider.world);
   }
@@ -113,12 +120,8 @@ export class Runner {
     return [w[0], w[2]];
   }
 
-  rollDuration(): number {
-    return lerp(CUBE.rollStart, CUBE.rollMin, this.difficulty);
-  }
-
-  waitDuration(): number {
-    return lerp(CUBE.waitStart, CUBE.waitMin, this.difficulty);
+  collapseSpeed(): number {
+    return lerp(COLLAPSE.speedStart, COLLAPSE.speedMax, this.difficulty);
   }
 
   step(dt: number, input: SimInput): void {
@@ -129,7 +132,7 @@ export class Runner {
     this.stepCube(dt, input);
     if (this.alive) { this.stepRider(dt, input); this.bounce(); }
     else this.stepDead(dt);
-    if (this.alive) this.stepHazards(dt);
+    if (this.alive && this.danger) { this.stepCollapse(dt); this.stepHazards(dt); }
     this.updateRiderWorld();
   }
 
@@ -142,38 +145,44 @@ export class Runner {
       this.pending.life -= dt;
       if (this.pending.life <= 0) this.pending = null;
     }
-    if (this.alive && !c.busy) {
-      this.wait -= dt;
-      const cmd = this.pending?.cmd ?? null;
-      if (cmd) this.pending = null;
+    if (this.alive && !c.busy && this.pending) {
+      const cmd = this.pending.cmd;
+      this.pending = null;
       if (cmd === 'left' || cmd === 'right') this.roll(cmd === 'left' ? 1 : 0, CUBE.sideRoll);
       else if (cmd === 'yawLeft' || cmd === 'yawRight') c.startYaw(cmd === 'yawRight');
-      else if (cmd === 'forward' || this.wait <= 0) this.roll(2, this.rollDuration());
+      else this.roll(2, CUBE.roll);
     }
     const done = c.step(dt);
+    // 캐릭터는 월드에서 제자리: 큐브가 움직인 만큼 상대 좌표에서 뺀다.
+    // 불덩이 낙하 지점과 보석도 월드에 고정 (불길만 윗면을 따라 움직인다).
+    const dx = c.pos.x - c.prevPos.x, dz = c.pos.z - c.prevPos.z;
+    if (dx || dz) {
+      if (this.rider.attached) { this.rider.u -= dx; this.rider.v -= dz; }
+      for (const f of this.fireballs) { f.u -= dx; f.v -= dz; }
+      for (const g of this.gems) { g.u -= dx; g.v -= dz; }
+    }
     if (done) {
       c.restCenter(this.tmp);
       this.events.push({ type: 'settle', move: done, x: this.tmp.x, y: 0, z: this.tmp.z });
       if (done === 'roll') {
-        if (c.dir === 2) {
-          this.wait = this.waitDuration();
-          if (c.row > this.rows) this.rows = c.row;
-        }
+        if (c.dir === 2 && c.row > this.rows) this.rows = c.row;
         this.events.push({ type: 'face', kind: this.topKind });
         if (!this.track.isSolid(c.row, c.lane)) {
           c.startFall();
           this.die('cube');
-        } else if (this.topKind === 'ice' && this.rider.attached && this.rider.grounded) {
-          const d = ROLL_DIRS[c.dir];
-          this.rider.vu += d[0] * FACES.ice.carrySpeed;
-          this.rider.vv += d[2] * FACES.ice.carrySpeed;
-          const sp = Math.hypot(this.rider.vu, this.rider.vv);
-          if (sp > FACES.ice.maxEntrySpeed) {
-            this.rider.vu *= FACES.ice.maxEntrySpeed / sp;
-            this.rider.vv *= FACES.ice.maxEntrySpeed / sp;
-          }
         }
       }
+    }
+  }
+
+  /** 뒤쪽 길이 가라앉는다. 큐브가 선 칸이 가라앉으면 끝. */
+  private stepCollapse(dt: number): void {
+    const c = this.cube;
+    this.collapse = Math.max(this.collapse + this.collapseSpeed() * dt, c.row - COLLAPSE.maxLead);
+    const forwardRoll = c.mode === 'roll' && c.dir === 2;
+    if (!forwardRoll && c.mode !== 'fall' && this.collapse > c.row + COLLAPSE.sinkAt) {
+      c.startFall();
+      this.die('cube');
     }
   }
 
@@ -231,22 +240,25 @@ export class Runner {
     }
     r.u += r.vu * dt;
     r.v += r.vv * dt;
-    const inside = Math.abs(r.u) <= HALF + PLAYER.edgeMargin && Math.abs(r.v) <= HALF + PLAYER.edgeMargin;
-    if (!r.grounded || !inside) {
-      r.vh = Math.max(-PLAYER.maxFallSpeed, r.vh - PLAYER.gravity * dt);
-      r.h += r.vh * dt;
+    const c = this.cube;
+    const support = c.surfaceAt(c.pos.x + r.u, c.pos.z + r.v);
+    if (r.grounded) {
+      // 굴러가는 표면을 따라 붙어 있되, 너무 빨리 꺼지면 공중으로.
+      if (support !== null && support >= r.y - PLAYER.groundSnap) r.y = support;
+      else r.grounded = false;
     }
-    if (r.h <= 0) {
-      if (inside) {
-        if (!r.grounded) this.events.push({ type: 'land', speed: -r.vh, x: r.world.x, y: r.world.y, z: r.world.z });
-        r.h = 0;
+    if (!r.grounded) {
+      r.vh = Math.max(-PLAYER.maxFallSpeed, r.vh - PLAYER.gravity * dt);
+      r.y += r.vh * dt;
+      if (support !== null && r.y <= support) {
+        this.events.push({ type: 'land', speed: -r.vh, x: r.world.x, y: r.world.y, z: r.world.z });
+        r.y = support;
         r.vh = 0;
         r.grounded = true;
-      } else {
-        r.grounded = false;
-        if (r.h < -0.25) this.detach();
       }
     }
+    r.h = r.y - (support ?? c.pos.y + HALF);
+    if (support === null && r.y < c.pos.y + HALF - 0.3) this.detach();
 
   }
 
@@ -259,7 +271,7 @@ export class Runner {
     r.jumpBuffer = 0;
     r.grounded = false;
     r.coyote = 0;
-    r.h = 1e-4;
+    r.y += 1e-4;
     if (jumped) this.events.push({ type: 'jump', x: r.world.x, y: r.world.y, z: r.world.z });
   }
 
@@ -366,7 +378,7 @@ export class Runner {
         this.gemCount++;
         const w = this.faceToWorld(g.u, g.v, 0.5, this.tmp);
         this.events.push({ type: 'gem', x: w.x, y: w.y, z: w.z });
-      } else if (g.life <= 0) this.gems.splice(i, 1);
+      } else if (g.life <= 0 || Math.abs(g.u) > HALF || Math.abs(g.v) > HALF) this.gems.splice(i, 1);
     }
   }
 
@@ -382,7 +394,7 @@ export class Runner {
   private updateRiderWorld(): void {
     const r = this.rider;
     if (!r.attached) return;
-    this.faceToWorld(r.u, r.v, r.h, r.world);
+    r.world.set(this.cube.pos.x + r.u, r.y, this.cube.pos.z + r.v);
   }
 
   /** 용암 높이 아래로 내려갔는지 (렌더링에서 가라앉는 연출용). */

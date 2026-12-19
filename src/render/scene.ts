@@ -93,7 +93,7 @@ export class GameView {
   private readonly tiles: InstancedMesh;
   private readonly cubeMesh: Mesh;
   private readonly player: Group;
-  private readonly blob: Mesh;
+  private readonly blob: Group;
   private readonly fireMarks: Mesh[] = [];
   private readonly fireBalls: Mesh[] = [];
   private readonly flameWall: Mesh;
@@ -102,7 +102,6 @@ export class GameView {
   private readonly mats: Material[] = [];
 
   private world: Runner | null = null;
-  private tileRow = -999;
   private readonly focus = new Vector3();
   private readonly camPos = new Vector3();
   private readonly ipos = new Vector3();
@@ -175,11 +174,17 @@ export class GameView {
     visor.position.set(0, 0.62, 0.21);
     this.player.add(body, visor);
     this.scene.add(this.player);
-    const bm = new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false });
-    this.mats.push(bm);
-    this.blob = new Mesh(new CircleGeometry(0.28, 20), bm);
-    this.blob.rotation.x = -Math.PI / 2;
-    this.blob.renderOrder = 1;
+    // 발밑 위치 표시: 반투명 원 + 테두리. 공중에 떠 있어도 큐브 윗면에 계속 보인다.
+    const fill = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const edge = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+    this.mats.push(fill, edge);
+    this.blob = new Group();
+    const disc = new Mesh(new CircleGeometry(0.4, 28), fill);
+    const ring = new Mesh(new RingGeometry(0.36, 0.42, 32), edge);
+    disc.rotation.x = ring.rotation.x = -Math.PI / 2;
+    disc.renderOrder = 1;
+    ring.renderOrder = 2;
+    this.blob.add(disc, ring);
     this.scene.add(this.blob);
 
     // 불덩이: 바닥 표시(고리) + 떨어지는 공
@@ -257,7 +262,6 @@ export class GameView {
 
   setWorld(world: Runner): void {
     this.world = world;
-    this.tileRow = -999;
     this.effects.clear();
     this.updateTiles();
     this.snapCamera();
@@ -275,22 +279,28 @@ export class GameView {
     return Math.atan2(p1.x - x0, p1.y - y0);
   }
 
+  /** 타일 배치. 가라앉는 줄은 흔들리다가 용암 속으로 내려간다. */
   private updateTiles(): void {
     const w = this.world;
     if (!w) return;
     const row = w.cube.row;
-    if (row === this.tileRow) return;
-    this.tileRow = row;
+    const col = w.collapse;
     let n = 0;
-    for (let r = Math.max(0, row - BEHIND_ROWS); r <= row + TRACK.aheadRows; r++)
+    for (let r = Math.max(0, row - BEHIND_ROWS, Math.floor(col) - 1); r <= row + TRACK.aheadRows; r++) {
+      const sink = Math.max(0, col - r) * 3.2;
+      if (sink > TILE_DEPTH + 2) continue;
+      const shake = col > r - 1.2 && sink === 0 ? 0.05 : 0;
       for (let l = 0; l < TRACK.lanes; l++) {
         if (!w.track.isSolid(r, l)) continue;
-        this.dummy.position.set(laneX(l), -TILE_DEPTH / 2, rowZ(r));
+        const jx = shake ? (Math.sin(this.time * 47 + l * 3 + r) * shake) : 0;
+        const jz = shake ? (Math.cos(this.time * 53 + l + r * 2) * shake) : 0;
+        this.dummy.position.set(laneX(l) + jx, -TILE_DEPTH / 2 - sink, rowZ(r) + jz);
         this.dummy.quaternion.identity();
         this.dummy.scale.set(1, 1, 1);
         this.dummy.updateMatrix();
         this.tiles.setMatrixAt(n++, this.dummy.matrix);
       }
+    }
     this.tiles.count = n;
     this.tiles.instanceMatrix.needsUpdate = true;
   }
@@ -322,9 +332,8 @@ export class GameView {
       if (r.attached) {
         const s = c.surfaceAt(this.player.position.x, this.player.position.z, this.ipos, this.iquat);
         this.blob.visible = s !== null && w.alive;
-        if (s !== null) this.blob.position.set(this.player.position.x, s + 0.02, this.player.position.z);
-        const k = 1 / (1 + r.h * 0.6);
-        this.blob.scale.set(k, k, k);
+        if (s !== null) this.blob.position.set(this.player.position.x, s + 0.03, this.player.position.z);
+        // 표면이 기울어진 동안(구르는 중)에도 수평으로 둔다.
       } else this.blob.visible = false;
 
       // 불덩이
@@ -334,6 +343,7 @@ export class GameView {
         ring.visible = ball.visible = !!f;
         if (!f) continue;
         const p = w.faceToWorld(f.u, f.v, 0.03, this.tmp, this.ipos, this.iquat);
+        if (c.surfaceAt(p.x, p.z, this.ipos, this.iquat) === null) { ring.visible = false; p.y = RENDER.lavaY; }
         ring.position.copy(p);
         const k = f.t / f.delay;
         const rs = HAZARDS.fireballRadius * (1.6 - 0.6 * k);
