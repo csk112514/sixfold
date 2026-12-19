@@ -13,12 +13,12 @@ export interface FaceEffect {
 }
 
 export const FACE_INFO: Record<FaceKind, Omit<FaceEffect, 'localArrow'>> = {
-  normal: { kind: 'normal', label: '일반', hint: '안정적인 발판', color: '#e6e2d8' },
-  jump: { kind: 'jump', label: '도약', hint: '화살표 방향으로 높이 도약', color: '#4cd964' },
-  boost: { kind: 'boost', label: '가속', hint: '컨베이어처럼 화살표 방향으로 운반', color: '#ff8a1f' },
-  ice: { kind: 'ice', label: '얼음', hint: '미끄러워 관성이 유지됨', color: '#8fe3ff' },
-  magnet: { kind: 'magnet', label: '자석', hint: '표면에 달라붙음, 점프로 해제', color: '#e2457d' },
-  wind: { kind: 'wind', label: '바람', hint: '화살표 방향으로 점점 밀어냄', color: '#b9a4ff' },
+  normal: { kind: 'normal', label: 'Normal', hint: 'Solid ground', color: '#e6e2d8' },
+  jump: { kind: 'jump', label: 'Jump', hint: 'High jump along the arrow', color: '#4cd964' },
+  boost: { kind: 'boost', label: 'Boost', hint: 'Conveyor along the arrow', color: '#ff8a1f' },
+  ice: { kind: 'ice', label: 'Ice', hint: 'Slippery', color: '#8fe3ff' },
+  magnet: { kind: 'magnet', label: 'Magnet', hint: 'Sticks until you jump', color: '#e2457d' },
+  wind: { kind: 'wind', label: 'Wind', hint: 'Pushes along the arrow', color: '#b9a4ff' },
 };
 
 function face(kind: FaceKind, localArrow: Vec3i | null): FaceEffect {

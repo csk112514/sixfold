@@ -48,43 +48,40 @@ export class Menus {
   private recordsBox: HTMLElement;
   private clearBody: HTMLElement;
   private clearButtons: HTMLElement;
-  private storageNote: HTMLElement;
   private optionBoxes: HTMLElement[] = [];
 
   constructor(parent: HTMLElement, private readonly hd: MenuHandlers, private options: Options) {
     // Start menu.
-    this.seedInput = h('input', { type: 'number', min: '1', max: '999999', value: String(1 + Math.floor(Math.random() * 9999)), class: 'seed', 'aria-label': '시드' }) as HTMLInputElement;
+    this.seedInput = h('input', { type: 'number', min: '1', max: '999999', value: String(1 + Math.floor(Math.random() * 9999)), class: 'seed', 'aria-label': 'Seed' }) as HTMLInputElement;
     this.recordsBox = h('div', { class: 'records' });
-    this.storageNote = h('div', { class: 'note' });
     this.start = h('div', { class: 'overlay start' },
       h('div', { class: 'panel' },
         h('h1', {}, 'SIXFOLD'),
-        h('p', { class: 'sub' }, '캐릭터는 달리고, 큐브는 구른다. 여섯 면을 읽고 두 손으로 동시에.'),
-        h('div', { class: 'row' }, button('기본 코스', () => { hd.click(); hd.playBase(); }, 'primary')),
+        h('p', { class: 'sub' }, 'Run. Roll. Both at once.'),
+        h('div', { class: 'row' }, button('Main Course', () => { hd.click(); hd.playBase(); }, 'primary')),
         h('div', { class: 'row' },
           this.seedInput,
           button('🎲', () => { hd.click(); this.seedInput.value = String(1 + Math.floor(Math.random() * 99999)); }, 'small'),
-          button('시드 코스', () => { hd.click(); hd.playSeed(this.seed()); })),
+          button('Seed Course', () => { hd.click(); hd.playSeed(this.seed()); })),
         this.controlsHelp(),
         this.optionsBox(),
-        this.recordsBox,
-        this.storageNote));
+        this.recordsBox));
     // Pause menu.
     this.pause = h('div', { class: 'overlay pause hidden' },
       h('div', { class: 'panel' },
-        h('h2', {}, '일시정지'),
+        h('h2', {}, 'Paused'),
         h('div', { class: 'col' },
-          button('계속하기 (Esc)', () => { hd.click(); hd.resume(); }, 'primary'),
-          button('체크포인트에서 재시작 (R)', () => { hd.click(); hd.restartCheckpoint(); }),
-          button('처음부터 다시', () => { hd.click(); hd.restartCourse(); }),
-          button('메인 메뉴', () => { hd.click(); hd.toMenu(); })),
+          button('Resume', () => { hd.click(); hd.resume(); }, 'primary'),
+          button('Restart Checkpoint', () => { hd.click(); hd.restartCheckpoint(); }),
+          button('Restart Course', () => { hd.click(); hd.restartCourse(); }),
+          button('Main Menu', () => { hd.click(); hd.toMenu(); })),
         this.optionsBox(),
         this.controlsHelp()));
     // Clear screen.
     this.clearBody = h('div', { class: 'clear-body' });
     this.clearButtons = h('div', { class: 'col' });
     this.clear = h('div', { class: 'overlay clear hidden' },
-      h('div', { class: 'panel' }, h('h2', {}, '클리어!'), this.clearBody, this.clearButtons));
+      h('div', { class: 'panel' }, h('h2', {}, 'Clear!'), this.clearBody, this.clearButtons));
     parent.append(this.start, this.pause, this.clear);
   }
 
@@ -95,8 +92,8 @@ export class Menus {
 
   private controlsHelp(): HTMLElement {
     const rows: [string, string][] = [
-      ['WASD', '캐릭터 이동'], ['Space', '점프'], ['방향키', '큐브 굴리기'],
-      ['Q / E', '큐브 제자리 좌/우 회전'], ['R', '체크포인트 재시작'], ['Esc', '일시정지'],
+      ['WASD', 'Move'], ['Space', 'Jump'], ['Arrows', 'Roll cube'],
+      ['Q / E', 'Turn cube'], ['R', 'Checkpoint'], ['Esc', 'Pause'],
     ];
     return h('div', { class: 'controls' }, ...rows.map(([k, v]) => h('div', {}, h('kbd', {}, k), ' ', v)));
   }
@@ -119,24 +116,23 @@ export class Menus {
     low.addEventListener('change', changed);
     vol.addEventListener('input', changed);
     const box = h('div', { class: 'options' },
-      h('label', {}, shake, ' 카메라 흔들림'),
-      h('label', {}, low, ' 저품질 (그림자 끄기)'),
-      h('label', {}, '볼륨 ', vol)) as HTMLElement & { sync?: () => void };
+      h('label', {}, shake, ' Camera shake'),
+      h('label', {}, low, ' Low quality'),
+      h('label', {}, 'Volume ', vol)) as HTMLElement & { sync?: () => void };
     box.sync = sync;
     sync();
     this.optionBoxes.push(box);
     return box;
   }
 
-  showStart(records: Record<string, RecordEntry>, persistent: boolean): void {
-    this.recordsBox.replaceChildren(h('h3', {}, '기록'));
+  showStart(records: Record<string, RecordEntry>): void {
+    this.recordsBox.replaceChildren();
     const entries = Object.entries(records).sort((a, b) => (a[0] === 'base' ? -1 : b[0] === 'base' ? 1 : a[0].localeCompare(b[0])));
-    if (!entries.length) this.recordsBox.append(h('div', { class: 'muted' }, '아직 기록이 없습니다.'));
+    if (entries.length) this.recordsBox.append(h('h3', {}, 'Best Times'));
     for (const [id, r] of entries.slice(0, 8)) {
-      const name = id === 'base' ? '기본 코스' : id.replace('seed-', '시드 ');
-      this.recordsBox.append(h('div', { class: 'rec' }, h('span', {}, name), h('span', {}, `${formatTime(r.best)} · ◆${r.gems} · ${r.clears}회`)));
+      const name = id === 'base' ? 'Main Course' : id.replace('seed-', 'Seed ');
+      this.recordsBox.append(h('div', { class: 'rec' }, h('span', {}, name), h('span', {}, `${formatTime(r.best)} · ◆${r.gems}`)));
     }
-    this.storageNote.textContent = persistent ? '' : '브라우저 저장소를 사용할 수 없어 기록은 이 세션에만 유지됩니다.';
     this.start.classList.remove('hidden');
     this.pause.classList.add('hidden');
     this.clear.classList.add('hidden');
@@ -149,12 +145,12 @@ export class Menus {
   showClear(info: { time: number; gems: number; totalGems: number; best: number; newRecord: boolean; deaths: number; seed: number | null }): void {
     this.clearBody.replaceChildren(
       h('div', { class: 'big-time' }, formatTime(info.time)),
-      h('div', {}, info.newRecord ? '🏆 새 기록!' : `최고 기록 ${formatTime(info.best)}`),
-      h('div', { class: 'muted' }, `수집 ◆ ${info.gems}/${info.totalGems} · 낙사 ${info.deaths}회`),
+      h('div', {}, info.newRecord ? 'New Best!' : `Best ${formatTime(info.best)}`),
+      h('div', { class: 'muted' }, `◆ ${info.gems}/${info.totalGems} · ✖ ${info.deaths}`),
     );
-    const btns = [button('다시 도전', () => { this.hd.click(); this.hd.restartCourse(); }, 'primary')];
-    if (info.seed !== null) btns.push(button('다음 시드', () => { this.hd.click(); this.hd.playSeed(info.seed! + 1); }));
-    btns.push(button('메인 메뉴', () => { this.hd.click(); this.hd.toMenu(); }));
+    const btns = [button('Retry', () => { this.hd.click(); this.hd.restartCourse(); }, 'primary')];
+    if (info.seed !== null) btns.push(button('Next Seed', () => { this.hd.click(); this.hd.playSeed(info.seed! + 1); }));
+    btns.push(button('Main Menu', () => { this.hd.click(); this.hd.toMenu(); }));
     this.clearButtons.replaceChildren(...btns);
     this.clear.classList.remove('hidden');
   }

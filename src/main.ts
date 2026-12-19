@@ -119,7 +119,7 @@ class Game {
   private toMenu(): void {
     this.state = 'menu';
     this.hud.show(false);
-    this.menus.showStart(this.records, storage.persistent);
+    this.menus.showStart(this.records);
   }
 
   private pause(): void {
@@ -216,14 +216,14 @@ class Game {
       case 'checkpoint':
         this.audio.play('checkpoint');
         this.view.updateGates();
-        this.hud.toast(`체크포인트 ${e.index + 1}`);
+        this.hud.toast(`Checkpoint ${e.index + 1}`);
         break;
       case 'death': {
         this.audio.play('death');
         this.view.addShake(0.12);
         const p = e.cause === 'cube' ? this.world.cube.pos : this.world.player.pos;
         fx.burst(p.x, Math.max(p.y, this.world.killY + 1), p.z, 18, 0xff4466, 3, { up: 1 });
-        this.hud.toast(e.cause === 'hazard' ? '감전!' : e.cause === 'cube' ? '큐브가 떨어졌다' : '낙사', 1);
+        this.hud.toast(e.cause === 'hazard' ? 'Zapped!' : e.cause === 'cube' ? 'Cube lost' : 'Fell', 1);
         break;
       }
       case 'respawn':

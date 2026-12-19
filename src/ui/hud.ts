@@ -32,10 +32,8 @@ export class Hud {
   private deaths: HTMLElement;
   private cp: HTMLElement;
   private moduleLabel: HTMLElement;
-  private moduleHint: HTMLElement;
   private topImg: HTMLImageElement;
   private topLabel: HTMLElement;
-  private topHint: HTMLElement;
   private slots: { img: HTMLImageElement; label: HTMLElement; dir: RollDir }[] = [];
   private effect: HTMLElement;
   private toastEl: HTMLElement;
@@ -57,7 +55,6 @@ export class Hud {
 
     const mod = el('div', 'hud-module', this.root);
     this.moduleLabel = el('div', 'hud-module-label', mod);
-    this.moduleHint = el('div', 'hud-module-hint', mod);
 
     const panel = el('div', 'hud-cube', this.root);
     const cross = el('div', 'hud-cross', panel);
@@ -73,8 +70,6 @@ export class Hud {
     this.topImg.alt = '';
     const info = el('div', 'hud-topinfo', panel);
     this.topLabel = el('div', 'hud-top-label', info);
-    this.topHint = el('div', 'hud-top-hint', info);
-    el('div', 'hud-qe', info, 'Q ⟲  ·  E ⟳');
     this.effect = el('div', 'hud-effect', this.root);
     this.toastEl = el('div', 'hud-toast', this.root);
   }
@@ -128,7 +123,6 @@ export class Hud {
       this.last.module = mi;
       const m = w.course.modules[mi];
       this.moduleLabel.textContent = m.label;
-      this.moduleHint.textContent = m.hint;
       this.moduleLabel.parentElement!.classList.remove('flash');
       void this.moduleLabel.offsetWidth;
       this.moduleLabel.parentElement!.classList.add('flash');
@@ -140,8 +134,7 @@ export class Hud {
       const top = topFace(st);
       const kind = CUBE_FACES[top].kind;
       this.topImg.src = this.tile(kind, this.arrowAngle(st, top));
-      this.topLabel.textContent = `위: ${FACE_INFO[kind].label}`;
-      this.topHint.textContent = FACE_INFO[kind].hint;
+      this.topLabel.textContent = FACE_INFO[kind].label;
       for (const s of this.slots) {
         const nt = topAfterRoll(st, s.dir);
         const ns = rollState(st, s.dir);
@@ -153,7 +146,7 @@ export class Hud {
     }
 
     const af = w.player.activeFace;
-    const eff = af && af !== 'normal' ? `${FACE_INFO[af].label} 효과` : '';
+    const eff = af && af !== 'normal' ? FACE_INFO[af].label : '';
     if (eff !== this.last.effect) {
       this.last.effect = eff;
       this.effect.textContent = eff;

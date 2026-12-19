@@ -114,13 +114,13 @@ const W = LANES - 1;
 
 export const MODULES: Record<ModuleId, ModuleDef> = {
   start: {
-    id: 'start', label: '출발', hint: 'WASD 이동 · Space 점프 · 방향키 굴리기 · Q/E 회전',
+    id: 'start', label: 'Start', hint: '',
     length: 4, dh: 0, minEntryHeight: 0, maxEntryHeight: 0, requiredFace: null, allowYawInside: true,
     minWidth: LANES, lanes: [2], weight: 0,
     build(b) { b.ground(0, 3, 0, W, b.h); },
   },
   flat: {
-    id: 'flat', label: '평지', hint: '면을 미리 준비해 두세요',
+    id: 'flat', label: 'Flat', hint: '',
     length: 4, dh: 0, minEntryHeight: 0, maxEntryHeight: 9, requiredFace: null, allowYawInside: true,
     minWidth: LANES, lanes: ALL, weight: 1,
     build(b, p) {
@@ -129,7 +129,7 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
     },
   },
   narrow: {
-    id: 'narrow', label: '좁은 통로', hint: '통로 안에서는 제자리 회전 불가',
+    id: 'narrow', label: 'Narrow Pass', hint: '',
     length: 6, dh: 0, minEntryHeight: 0, maxEntryHeight: 9, requiredFace: null, allowYawInside: false,
     minWidth: 1, lanes: INNER, weight: 1.2,
     build(b, p) {
@@ -140,7 +140,7 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
     },
   },
   gap: {
-    id: 'gap', label: '작은 간격', hint: '큐브는 다리로, 캐릭터는 점프로',
+    id: 'gap', label: 'Gap', hint: '',
     length: 5, dh: 0, minEntryHeight: 0, maxEntryHeight: 9, requiredFace: null, allowYawInside: true,
     minWidth: 1, lanes: ALL, weight: 1.2,
     build(b, p) {
@@ -151,7 +151,7 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
     },
   },
   high: {
-    id: 'high', label: '높은 발판', hint: '큐브를 승강기에 태우고 큐브 위에서 오르세요',
+    id: 'high', label: 'High Ledge', hint: '',
     length: 6, dh: 2, minEntryHeight: 0, maxEntryHeight: 2, requiredFace: null, allowYawInside: true,
     minWidth: 1, lanes: INNER, weight: 1,
     build(b, p) {
@@ -165,7 +165,7 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
     },
   },
   drop: {
-    id: 'drop', label: '내리막', hint: '굴러 떨어져도 괜찮아요',
+    id: 'drop', label: 'Drop', hint: '',
     length: 4, dh: -1, minEntryHeight: 1, maxEntryHeight: 9, requiredFace: null, allowYawInside: true,
     minWidth: LANES, lanes: ALL, weight: 0.8,
     build(b, p) {
@@ -175,7 +175,7 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
     },
   },
   ceiling: {
-    id: 'ceiling', label: '낮은 천장', hint: '큐브 위에 타고는 지나갈 수 없음',
+    id: 'ceiling', label: 'Low Ceiling', hint: '',
     length: 6, dh: 0, minEntryHeight: 0, maxEntryHeight: 9, requiredFace: null, allowYawInside: true,
     minWidth: LANES, lanes: ALL, weight: 1,
     build(b, p) {
@@ -185,7 +185,7 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
     },
   },
   shuttle: {
-    id: 'shuttle', label: '움직이는 발판', hint: '발판이 멈췄을 때 큐브를 올리세요',
+    id: 'shuttle', label: 'Shuttle', hint: '',
     length: 8, dh: 0, minEntryHeight: 0, maxEntryHeight: 9, requiredFace: null, allowYawInside: true,
     minWidth: 1, lanes: ALL, weight: 1.1,
     build(b, p) {
@@ -196,7 +196,7 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
     },
   },
   hazard: {
-    id: 'hazard', label: '전기 바닥', hint: '점프 중에 큐브를 굴려 다시 올라타세요',
+    id: 'hazard', label: 'Live Floor', hint: '',
     length: 8, dh: 0, minEntryHeight: 0, maxEntryHeight: 9, requiredFace: null, allowYawInside: true,
     minWidth: LANES, lanes: ALL, weight: 1.1,
     build(b, p) {
@@ -207,7 +207,7 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
     },
   },
   wall: {
-    id: 'wall', label: '높은 벽', hint: '도약 면을 위로, 화살표를 앞으로 향하게 하세요',
+    id: 'wall', label: 'Tall Wall', hint: '',
     length: 12, dh: 0, minEntryHeight: 0, maxEntryHeight: 9, requiredFace: 'jump', allowYawInside: false,
     minWidth: 1, lanes: ALL, weight: 0.9,
     build(b, p) {
@@ -223,7 +223,7 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
     },
   },
   goal: {
-    id: 'goal', label: '목표', hint: '큐브와 캐릭터 모두 목표 구역으로',
+    id: 'goal', label: 'Goal', hint: '',
     length: 6, dh: 0, minEntryHeight: 0, maxEntryHeight: 9, requiredFace: null, allowYawInside: true,
     minWidth: LANES, lanes: [2], weight: 0,
     build(b) {
@@ -279,7 +279,7 @@ export function assemble(id: string, name: string, seed: number | null, steps: S
 
 /** Hand-made base course: introduces every module once, in a readable order. */
 export function baseCourse(): CourseData {
-  return assemble('base', '기본 코스', null, [
+  return assemble('base', 'Main Course', null, [
     { id: 'start', lane: 2, gem: false },
     { id: 'flat', lane: 1, gem: true },
     { id: 'narrow', lane: 2, gem: true },
@@ -342,5 +342,5 @@ export function generateCourse(seed: number, count = 7): CourseData {
     prev = pick;
   }
   steps.push({ id: 'goal', lane: 2, gem: false });
-  return assemble(`seed-${seed}`, `시드 ${seed}`, seed, steps);
+  return assemble(`seed-${seed}`, `Seed ${seed}`, seed, steps);
 }

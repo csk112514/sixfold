@@ -72,7 +72,7 @@ try {
   await page.screenshot({ path: join(outDir, '01-menu.png') });
 
   // Start the base course by clicking the menu button (real pointer input).
-  await frame.click('text=기본 코스');
+  await frame.click('text=Main Course');
   await page.waitForTimeout(300);
   check('base course starts from the menu', (await dbg()).state === 'playing');
 
@@ -158,7 +158,7 @@ try {
   const blurred = await dbg();
   check('focus loss pauses the game', blurred.state === 'paused');
   await page.keyboard.up('KeyD');
-  await frame.click('text=계속하기 (Esc)');
+  await frame.click('text=Resume');
   await page.waitForTimeout(200);
   const px = (await dbg()).player.x;
   await page.waitForTimeout(300);
@@ -194,11 +194,11 @@ try {
   const frame2 = await (await page.$('#game')).contentFrame();
   await frame2.waitForFunction(() => !!window.__sixfold);
   const recText = await frame2.textContent('.records');
-  check('record persists after reload', recText.includes('기본 코스'), recText.replace(/\s+/g, ' ').slice(0, 80));
+  check('record persists after reload', recText.includes('Main Course'), recText.replace(/\s+/g, ' ').slice(0, 80));
 
   // Seeded course from the menu.
   await frame2.fill('input.seed', '4242');
-  await frame2.click('text=시드 코스');
+  await frame2.click('text=Seed Course');
   await page.waitForTimeout(400);
   const sd = await frame2.evaluate(() => window.__sixfold.debug());
   check('seeded course starts from the menu', sd.state === 'playing' && sd.course === 'seed-4242');
@@ -219,12 +219,11 @@ try {
   p2.on('pageerror', (e) => errs2.push(e.message));
   await p2.goto(`${base}${SUB}index.html`);
   await p2.waitForFunction(() => !!window.__sixfold);
-  await p2.click('text=기본 코스');
+  await p2.click('text=Main Course');
   await p2.keyboard.press('ArrowRight');
   await p2.waitForTimeout(500);
   const s2 = await p2.evaluate(() => window.__sixfold.debug());
-  const note = await p2.evaluate(() => document.querySelector('.note')?.textContent || '');
-  check('playable with storage blocked', s2.state === 'playing' && s2.cube.cell[0] === 3 && errs2.length === 0, `${note || 'no note'} ${errs2.join(';')}`);
+  check('playable with storage blocked', s2.state === 'playing' && s2.cube.cell[0] === 3 && errs2.length === 0, errs2.join(';'));
   await ctx2.close();
 
   check('no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
