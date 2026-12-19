@@ -25,7 +25,11 @@ export function botInput(w: Runner): SimInput {
     const d = cmd === 'left' ? [-1, 0] : cmd === 'right' ? [1, 0] : [0, -1];
     tu = d[0] * 0.95;
     tv = d[1] * 0.95;
-    const ready = Math.hypot(r.u - tu, r.v - tv) < 0.3 && (r.grounded || r.h < 0.3) && Math.hypot(r.vu, r.vv) < 3;
+    // 저절로 튀는 동안에 굴린다: 내려오기 전에 새 윗면 위로 갈 수 있으면 된다.
+    const tl = r.grounded ? 0 : (r.vh + Math.sqrt(Math.max(0, r.vh * r.vh + 2 * PLAYER.gravity * Math.max(0, r.h)))) / PLAYER.gravity;
+    const need = Math.max(0, Math.hypot(d[0] * CUBE.size - r.u, d[1] * CUBE.size - r.v) - (HALF - 0.7));
+    const vmax = PLAYER.moveSpeed * (kind === 'speed' ? FACES.speed.speedMul : 1);
+    const ready = tl > CUBE.roll + 0.1 && need / (vmax * 0.8) < tl - 0.15;
     const fireSoon = w.fireballs.some((f) => f.delay - f.t < 0.9);
     if (ready && !fireSoon && w.flames.length === 0) cube = cmd;
   }
@@ -40,11 +44,6 @@ export function botInput(w: Runner): SimInput {
       for (const f of w.fireballs) {
         const dd = Math.hypot(u - f.u, v - f.v);
         if (dd < HAZARDS.fireballRadius + PLAYER.radius + 0.35) s -= 10 - dd;
-      }
-      for (const f of w.flames) {
-        const d = ((f.axis === 0 ? u : v) - f.pos) * f.sign;
-        const me = ((f.axis === 0 ? r.u : r.v) - f.pos) * f.sign;
-        if ((me < 0 || !r.grounded) && d > -0.6) s -= 12;
       }
       if (s > best.s) best = { u, v, s };
     }
@@ -65,27 +64,31 @@ export function botInput(w: Runner): SimInput {
     dvx -= a[0] * push;
     dvz -= a[1] * push;
   }
+  // 불길: 저절로 튀니까, 불길이 지나갈 때 바닥 근처에 있으면 안 된다.
+  // 다음 착지들이 불길 도착 시각과 겹치면 불길이 가는 쪽으로 달려서 늦춘다 (또는 반대로 넘어간다).
+  const g = PLAYER.gravity;
+  const v0 = PLAYER.jumpVelocity * (kind === 'bounce' ? FACES.bounce.jumpMul : 1);
+  const period = (2 * v0) / g;
+  const tLand = r.grounded ? 0 : (r.vh + Math.sqrt(Math.max(0, r.vh * r.vh + 2 * g * Math.max(0, r.h)))) / g;
+  for (const f of w.flames) {
+    const p = f.axis === 0 ? r.u : r.v;
+    // 다음 착지 때 불길이 있을 자리. 거기 근처면 불길 뒤쪽(이미 지나간 쪽)으로 비킨다.
+    for (let k = 0; k < 2; k++) {
+      const t = tLand + k * period;
+      const fL = f.pos + f.sign * HAZARDS.flameSpeed * Math.max(0, t - Math.max(0, HAZARDS.flameWarn - f.t));
+      if (Math.abs(fL) > HALF + 0.3 || Math.abs(p - fL) > 0.75) continue;
+      let want = fL - f.sign * 0.85;
+      if (Math.abs(want) > HALF - 0.4) want = fL + f.sign * 0.85;
+      want = Math.max(-(HALF - 0.4), Math.min(HALF - 0.4, want));
+      const dv = Math.max(-maxV, Math.min(maxV, (want - p) * 10));
+      if (f.axis === 0) dvx = dv; else dvz = dv;
+      break;
+    }
+  }
   let mx = dvx / maxV, mz = dvz / maxV;
   const l = Math.hypot(mx, mz);
   if (l > 1) { mx /= l; mz /= l; }
-
-  // 점프: 불길이 닿기 직전
-  const v0 = PLAYER.jumpVelocity;
-  const g = PLAYER.gravity;
-  const H = HAZARDS.flameHeight + 0.02;
-  const rise = (v0 - Math.sqrt(v0 * v0 - 2 * g * H)) / g;
-  let jump = false;
-  for (const f of w.flames) {
-    const p = f.axis === 0 ? r.u : r.v;
-    const dist = (p - f.pos) * f.sign - (PLAYER.radius + 0.05);
-    const closing = HAZARDS.flameSpeed - (f.axis === 0 ? r.vu : r.vv) * f.sign;
-    const tArrive = Math.max(0, HAZARDS.flameWarn - f.t) + dist / Math.max(1, closing);
-    const gf = PLAYER.gravity;
-    const land = r.grounded || (kind === 'bounce' && r.h < FACES.bounce.jumpBelow) ? 0 : (r.vh + Math.sqrt(Math.max(0, r.vh * r.vh + 2 * gf * r.h))) / gf;
-    if (dist > -0.2 && tArrive <= land + rise + 1 / 30 && land < 0.1) jump = true;
-    if (kind === 'bounce' && r.h < FACES.bounce.jumpBelow && dist > -0.2 && tArrive < 0.4) jump = true;
-  }
-  return { moveX: mx, moveZ: mz, jumpPressed: jump, cube };
+  return { moveX: mx, moveZ: mz, jumpPressed: false, cube };
 }
 
 export function runBot(seed: number, maxRows: number, maxTicks = 60 * 900): Runner {

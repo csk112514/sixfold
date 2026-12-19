@@ -147,7 +147,7 @@ class Game {
     const l = Math.hypot(mx, mz);
     if (l > 0) { mx /= l; mz /= l; }
     const a = i.latestPressedCube();
-    return { moveX: mx, moveZ: mz, jumpPressed: i.wasPressed('jump'), jumpHeld: i.isDown('jump'), cube: a ? CUBE_OF[a] ?? null : null };
+    return { moveX: mx, moveZ: mz, jumpPressed: false, cube: a ? CUBE_OF[a] ?? null : null };
   }
 
   private step(dt: number): void {
@@ -165,9 +165,9 @@ class Game {
         cube = want !== w.cube.lane ? (want < w.cube.lane ? 'left' : 'right') : 'forward';
       }
       const r = w.rider;
-      r.u = r.v = r.vu = r.vv = r.vh = 0;
-      r.grounded = true;
-      r.y = w.cube.surfaceAt(w.cube.pos.x, w.cube.pos.z) ?? r.y;
+      r.u = r.v = r.vu = r.vv = 0;
+      const top = w.cube.surfaceAt(w.cube.pos.x, w.cube.pos.z);
+      if (top !== null && r.y < top) { r.y = top; r.vh = 0; r.grounded = true; }
       w.fireballs.length = 0;
       w.flames.length = 0;
       w.step(dt, { ...NO_INPUT, cube });

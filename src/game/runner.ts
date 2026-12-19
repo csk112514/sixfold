@@ -63,8 +63,6 @@ export class Rider {
   /** 직접 뛴 점프면 꼭대기에서 떠 있는다. 통통 면의 자동 튀기는 그냥 포물선. */
   hang = false;
   grounded = true;
-  coyote = 0;
-  jumpBuffer = 0;
   /** 면에서 떨어져 나가면 월드 좌표로 떨어진다. */
   attached = true;
   readonly world = new Vector3();
@@ -233,21 +231,6 @@ export class Runner {
     const maxDv = accel * dt;
     if (dl <= maxDv) { r.vu = tu; r.vv = tv; } else { r.vu += (du / dl) * maxDv; r.vv += (dv / dl) * maxDv; }
 
-    // 점프 (버퍼 + 코요테)
-    if (input.jumpPressed) r.jumpBuffer = PLAYER.jumpBuffer;
-    else r.jumpBuffer = Math.max(0, r.jumpBuffer - dt);
-    r.coyote = r.grounded ? PLAYER.coyoteTime : Math.max(0, r.coyote - dt);
-    // 통통 면에서는 낮게 튀는 중이면 언제든 점프할 수 있다.
-    const canJump = r.coyote > 0 || (kind === 'bounce' && r.h < FACES.bounce.jumpBelow && r.vh <= FACES.bounce.velocity);
-    if (r.jumpBuffer > 0 && canJump) {
-      r.vh = PLAYER.jumpVelocity * (kind === 'bounce' ? FACES.bounce.jumpMul : 1);
-      r.hang = true;
-      r.grounded = false;
-      r.coyote = 0;
-      r.jumpBuffer = 0;
-      this.events.push({ type: 'jump', x: r.world.x, y: r.world.y, z: r.world.z });
-    }
-
     if (kind === 'ice' && r.grounded) {
       const sp = Math.hypot(r.vu, r.vv);
       if (sp > FACES.ice.maxEntrySpeed) { r.vu *= FACES.ice.maxEntrySpeed / sp; r.vv *= FACES.ice.maxEntrySpeed / sp; }
@@ -277,18 +260,15 @@ export class Runner {
 
   }
 
-  /** 통통 면: 바닥에 닿아 있으면 곧바로 튀어 오른다. 점프를 누르고 있었으면 더 높이. */
+  /** 면에 닿으면 저절로 튀어 오른다 (점프 키 없음). 통통 면은 더 높이. */
   private bounce(): void {
     const r = this.rider;
-    if (this.topKind !== 'bounce' || !r.grounded || !r.attached) return;
-    const jumped = r.jumpBuffer > 0;
-    r.vh = jumped ? PLAYER.jumpVelocity * FACES.bounce.jumpMul : FACES.bounce.velocity;
-    r.hang = jumped;
-    r.jumpBuffer = 0;
+    if (!r.grounded || !r.attached) return;
+    r.vh = PLAYER.jumpVelocity * (this.topKind === 'bounce' ? FACES.bounce.jumpMul : 1);
+    r.hang = true;
     r.grounded = false;
-    r.coyote = 0;
     r.y += 1e-4;
-    if (jumped) this.events.push({ type: 'jump', x: r.world.x, y: r.world.y, z: r.world.z });
+    this.events.push({ type: 'jump', x: r.world.x, y: r.world.y, z: r.world.z });
   }
 
   /** 면에서 떨어져 나감: 지금 월드 위치/속도로 자유 낙하. */

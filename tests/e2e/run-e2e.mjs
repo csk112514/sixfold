@@ -127,7 +127,7 @@ try {
   check('up arrow rolls forward', (await dbg()).cube.row === f0 + 1);
   await safe(false);
 
-  // Move + jump at the same time while riding.
+  // The rider bounces on its own; moving works in the air.
   await calm();
   const p0 = (await dbg()).rider;
   await page.keyboard.down('KeyA');
@@ -137,13 +137,12 @@ try {
     const f = () => { m = Math.max(m, window.__sixfold.world().rider.h); if (performance.now() - t0 < 700) requestAnimationFrame(f); else res(m); };
     f();
   }));
-  await page.keyboard.press('Space');
   await page.waitForTimeout(60);
   await page.keyboard.up('KeyA');
   const air = { rider: { h: await maxH } };
   await page.waitForTimeout(500);
   const p1 = (await dbg()).rider;
-  check('move + jump on top of the cube', p1.u < p0.u - 0.3 && air.rider.h > 0.2 && p1.attached,
+  check('rider bounces on its own and moves on top of the cube', p1.u < p0.u - 0.3 && air.rider.h > 0.2 && p1.attached,
     `u ${p0.u.toFixed(2)} -> ${p1.u.toFixed(2)}, h mid-jump ${air.rider.h.toFixed(2)}`);
   await page.screenshot({ path: join(outDir, '02-play.png') });
 

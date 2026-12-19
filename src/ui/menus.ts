@@ -75,7 +75,7 @@ export class Menus {
 
   private controlsHelp(): HTMLElement {
     const rows: [string, string][] = [
-      ['WASD', 'Move'], ['Space', 'Jump'], ['← →', 'Roll sideways'],
+      ['WASD', 'Move'], ['← →', 'Roll sideways'],
       ['↑', 'Roll forward'], ['Q / E', 'Turn cube'], ['Esc', 'Pause'],
     ];
     return h('div', { class: 'controls' }, ...rows.map(([k, v]) => h('div', {}, h('kbd', {}, k), ' ', v)));

@@ -43,7 +43,7 @@ describe('runner', () => {
     expect(w.alive).toBe(true);
     expect(w.cube.lane).toBe(4);
     expect(Math.abs(w.rider.u)).toBeLessThan(1.5);
-    expect(w.rider.grounded).toBe(true);
+    expect(w.rider.attached).toBe(true);
     // 표면 속으로 파묻히지 않는다
     const s = w.cube.surfaceAt(w.rider.world.x, w.rider.world.z)!;
     expect(w.rider.world.y).toBeGreaterThanOrEqual(s - 1e-6);
@@ -67,12 +67,15 @@ describe('runner', () => {
     expect(w.over).toBe(true);
   });
 
-  it('jumping lets you cross the face', () => {
+  it('the rider bounces on its own and keeps bouncing', () => {
     const w = new Runner(1);
-    steps(w, 1, { ...NO_INPUT, jumpPressed: true });
+    steps(w, 1);
     expect(w.rider.grounded).toBe(false);
-    steps(w, 100);
-    expect(w.rider.grounded).toBe(true);
+    expect(w.rider.vh).toBeGreaterThan(0);
+    let jumps = 0;
+    for (let i = 0; i < 150; i++) { w.step(DT, NO_INPUT); jumps += w.events.filter((e) => e.type === 'jump').length; w.events.length = 0; }
+    expect(jumps).toBeGreaterThanOrEqual(2);
+    expect(w.rider.attached).toBe(true);
   });
 
   it('a roll onto a lava gap loses the cube', () => {
