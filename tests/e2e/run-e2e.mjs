@@ -79,7 +79,7 @@ try {
   const calm = () => frame.evaluate(() => {
     const w = window.__sixfold.world();
     w.cube.setup(w.cube.row, w.cube.lane, 0);
-    const r = w.rider; r.u = r.v = r.vu = r.vv = r.vh = 0; r.y = 3; r.grounded = true; r.attached = true;
+    const r = w.rider; r.u = r.v = r.vu = r.vv = r.vh = 0; r.y = w.cube.size; r.grounded = true; r.attached = true;
     w.danger = false;
   });
   const safe = (on) => frame.evaluate((on) => { const w = window.__sixfold.world(); if (on) w.die = () => {}; else delete w.die; }, on);

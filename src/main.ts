@@ -147,7 +147,7 @@ class Game {
     const l = Math.hypot(mx, mz);
     if (l > 0) { mx /= l; mz /= l; }
     const a = i.latestPressedCube();
-    return { moveX: mx, moveZ: mz, jumpPressed: i.wasPressed('jump'), cube: a ? CUBE_OF[a] ?? null : null };
+    return { moveX: mx, moveZ: mz, jumpPressed: i.wasPressed('jump'), jumpHeld: i.isDown('jump'), cube: a ? CUBE_OF[a] ?? null : null };
   }
 
   private step(dt: number): void {

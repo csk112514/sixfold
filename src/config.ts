@@ -55,15 +55,12 @@ export const PLAYER = {
   moveSpeed: 6.5,
   groundAccel: 65,
   airAccel: 50,
-  /** 올라갈 때 / 꼭대기 근처(|속도| < hangBand) / 내려갈 때 중력: 슉 올라가서 떠 있다가 슉 내려온다. */
-  gravity: 40,
-  /** 점프가 아닐 때(발을 헛디딤, 통통 자동 튀기) 중력. */
-  baseGravity: 18,
-  hangGravity: 9,
+  gravity: 24,
+  /** 점프 버튼을 누르고 있으면 꼭대기 근처(|속도| < hangBand)에서 중력이 hangMul배. */
   hangBand: 3,
-  fallGravity: 55,
-  maxFallSpeed: 30,
-  jumpVelocity: 14,
+  hangMul: 0.55,
+  maxFallSpeed: 25,
+  jumpVelocity: 9.2,
   coyoteTime: 0.1,
   jumpBuffer: 0.12,
   /** 서 있는 표면이 이만큼 안쪽으로 꺼지는 것까지는 붙어서 따라간다. */
@@ -75,7 +72,7 @@ export const FACES = {
   wind: { speed: 3.6, accel: 12 },
   belt: { speed: 3.4 },
   /** 통통: 착지하면 저절로 다시 튀어 오른다. 점프도 더 높다. */
-  bounce: { velocity: 7, jumpMul: 1.45, jumpBelow: 0.6 },
+  bounce: { velocity: 8, jumpMul: 1.45, jumpBelow: 0.6 },
   /** 질주: 훨씬 빨리 달린다. */
   speed: { speedMul: 2 },
 };

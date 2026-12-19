@@ -16,6 +16,8 @@ export interface SimInput {
   moveX: number;
   moveZ: number;
   jumpPressed: boolean;
+  /** 점프 버튼을 누르고 있는지 (꼭대기에서 살짝 더 떠 있기). */
+  jumpHeld?: boolean;
   cube: CubeCmd | null;
 }
 
@@ -42,11 +44,9 @@ export interface Gem { u: number; v: number; life: number; age: number }
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const HALF = CUBE.size / 2;
 
-/** 세로 속도에 따른 중력. 꼭대기 근처에서만 약해서 오래 떠 있다. */
-export function gravityAt(vh: number, hang = true): number {
-  if (!hang) return PLAYER.baseGravity;
-  if (Math.abs(vh) < PLAYER.hangBand) return PLAYER.hangGravity;
-  return vh > 0 ? PLAYER.gravity : PLAYER.fallGravity;
+/** 세로 중력. 점프 버튼을 누르고 있으면 꼭대기 근처에서만 살짝 약해진다. */
+export function gravityAt(vh: number, hold = false): number {
+  return hold && Math.abs(vh) < PLAYER.hangBand ? PLAYER.gravity * PLAYER.hangMul : PLAYER.gravity;
 }
 
 export class Rider {
@@ -133,7 +133,10 @@ export class Runner {
     return lerp(COLLAPSE.speedStart, COLLAPSE.speedMax, this.difficulty);
   }
 
+  private jumpHeld = false;
+
   step(dt: number, input: SimInput): void {
+    this.jumpHeld = !!input.jumpHeld;
     this.ticks++;
     this.rider.prevWorld.copy(this.rider.world);
     if (this.alive) this.time += dt;
@@ -258,7 +261,7 @@ export class Runner {
       else r.grounded = false;
     }
     if (!r.grounded) {
-      r.vh = Math.max(-PLAYER.maxFallSpeed, r.vh - gravityAt(r.vh, r.hang) * dt);
+      r.vh = Math.max(-PLAYER.maxFallSpeed, r.vh - gravityAt(r.vh, r.hang && this.jumpHeld) * dt);
       r.y += r.vh * dt;
       if (support !== null && r.y <= support) {
         this.events.push({ type: 'land', speed: -r.vh, x: r.world.x, y: r.world.y, z: r.world.z });
@@ -298,7 +301,7 @@ export class Runner {
 
   private stepDetached(dt: number): void {
     const r = this.rider;
-    r.fallVel.y = Math.max(-PLAYER.maxFallSpeed, r.fallVel.y - gravityAt(r.fallVel.y, false) * dt);
+    r.fallVel.y = Math.max(-PLAYER.maxFallSpeed, r.fallVel.y - gravityAt(r.fallVel.y) * dt);
     r.world.addScaledVector(r.fallVel, dt);
   }
 

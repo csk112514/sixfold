@@ -97,8 +97,6 @@ export class GameView {
   private readonly player: Group;
   private readonly blob: Group;
   private readonly playerMat: MeshLambertMaterial;
-  private readonly blobFill: MeshBasicMaterial;
-  private readonly blobEdge: MeshBasicMaterial;
   private readonly streakMat: MeshBasicMaterial;
   private readonly streaks: Mesh[] = [];
   private readonly streakSeed: { off: number; side: number; up: number }[] = [];
@@ -189,8 +187,8 @@ export class GameView {
     this.player.add(body, visor);
     this.scene.add(this.player);
     // 발밑 위치 표시: 반투명 원 + 테두리. 공중에 떠 있어도 큐브 윗면에 계속 보인다.
-    const fill = this.blobFill = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-    const edge = this.blobEdge = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+    const fill = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const edge = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
     this.mats.push(fill, edge);
     this.blob = new Group();
     const disc = new Mesh(new CircleGeometry(0.4, 28), fill);
@@ -347,11 +345,6 @@ export class GameView {
       if (kind !== 'normal') fx.burst(p.x, p.y + 0.4, p.z, 14, hex, 2.6, { up: 0.5, gravity: 2, life: 0.45, size: 0.11 });
       this.auraKind = kind;
     }
-
-    // 발밑 원도 효과 색으로
-    this.blobFill.color.copy(kind === 'normal' ? this.baseColor : this.kindColor);
-    this.blobEdge.color.copy(this.blobFill.color);
-    this.blobFill.opacity = kind === 'normal' ? 0.4 : 0.55;
 
     // 몸 색: 효과 색으로 물든다
     this.playerMat.color.copy(this.baseColor).lerp(this.kindColor, kind === 'normal' ? 0 : 0.45);
