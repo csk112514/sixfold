@@ -10,6 +10,7 @@ import { CAMERA, CUBE, HAZARDS, RENDER, TRACK } from '../config';
 import type { Runner } from '../game/runner';
 import { laneX, rowZ } from '../game/track';
 import { Effects } from './effects';
+import { FACE_INFO, type FaceKind } from '../game/faces';
 import { applyAtlasUVs, makeFaceAtlas } from './textures';
 
 const S = CUBE.size;
@@ -18,6 +19,7 @@ const TILE_DEPTH = 7;
 const MAX_TILES = (BEHIND_ROWS + TRACK.aheadRows + 1) * TRACK.lanes;
 const MAX_FIRE = 8;
 const MAX_GEMS = 3;
+const STREAKS = 9;
 
 function lavaMaterial(): ShaderMaterial {
   return new ShaderMaterial({
@@ -49,7 +51,7 @@ function lavaMaterial(): ShaderMaterial {
         col = mix(col, crust, smoothstep(0.62, 0.8, n));
         col += vec3(1.0, 0.6, 0.1) * cracks * 0.6;
         float d = length(vW.xz - center.xz);
-        col = mix(col, fogColor, smoothstep(30.0, 85.0, d));
+        col = mix(col, fogColor, smoothstep(38.0, 105.0, d));
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -94,6 +96,17 @@ export class GameView {
   private readonly cubeMesh: Mesh;
   private readonly player: Group;
   private readonly blob: Group;
+  private readonly playerMat: MeshLambertMaterial;
+  private readonly blobFill: MeshBasicMaterial;
+  private readonly blobEdge: MeshBasicMaterial;
+  private readonly streakMat: MeshBasicMaterial;
+  private readonly streaks: Mesh[] = [];
+  private readonly streakSeed: { off: number; side: number; up: number }[] = [];
+  private readonly kindColor = new Color();
+  private readonly baseColor = new Color(0xf5f7ff);
+  private auraKind: FaceKind = 'normal';
+  private auraTimer = 0;
+  private wasGrounded = true;
   private readonly fireMarks: Mesh[] = [];
   private readonly fireBalls: Mesh[] = [];
   private readonly flameWall: Mesh;
@@ -122,15 +135,15 @@ export class GameView {
     container.appendChild(this.renderer.domElement);
     this.renderer.domElement.tabIndex = -1;
 
-    this.camera = new PerspectiveCamera(CAMERA.fov, 1, 0.1, 200);
-    this.scene.fog = new Fog(0x2a0d08, 34, 90);
+    this.camera = new PerspectiveCamera(CAMERA.fov, 1, 0.1, 240);
+    this.scene.fog = new Fog(0x2a0d08, 42, 110);
     this.scene.add(new HemisphereLight(0xffd2b0, 0x7a1d08, 1.6));
     this.scene.add(new AmbientLight(0xff9966, 0.35));
     this.sun = new DirectionalLight(0xfff0dd, 2.4);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(RENDER.shadowMapSize, RENDER.shadowMapSize);
     const sc = this.sun.shadow.camera;
-    sc.left = -14; sc.right = 14; sc.top = 14; sc.bottom = -14; sc.near = 1; sc.far = 60;
+    sc.left = -18; sc.right = 18; sc.top = 18; sc.bottom = -18; sc.near = 1; sc.far = 60;
     this.sun.shadow.bias = -0.0008;
     this.scene.add(this.sun, this.sun.target);
 
@@ -165,6 +178,7 @@ export class GameView {
     // 캐릭터
     this.player = new Group();
     const pm = new MeshLambertMaterial({ color: 0xf5f7ff });
+    this.playerMat = pm;
     const vm = new MeshBasicMaterial({ color: 0x1f2a44 });
     this.mats.push(pm, vm);
     const body = new Mesh(new CapsuleGeometry(0.26, 0.38, 4, 12), pm);
@@ -175,8 +189,8 @@ export class GameView {
     this.player.add(body, visor);
     this.scene.add(this.player);
     // 발밑 위치 표시: 반투명 원 + 테두리. 공중에 떠 있어도 큐브 윗면에 계속 보인다.
-    const fill = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-    const edge = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+    const fill = this.blobFill = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const edge = this.blobEdge = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
     this.mats.push(fill, edge);
     this.blob = new Group();
     const disc = new Mesh(new CircleGeometry(0.4, 28), fill);
@@ -186,6 +200,19 @@ export class GameView {
     ring.renderOrder = 2;
     this.blob.add(disc, ring);
     this.scene.add(this.blob);
+
+    // 면 효과 이펙트용 가는 선 (바람 줄기, 속도 잔상, 벨트 흐름)
+    this.streakMat = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false });
+    this.mats.push(this.streakMat);
+    const streakGeo = new BoxGeometry(1, 1, 1);
+    for (let i = 0; i < STREAKS; i++) {
+      const m = new Mesh(streakGeo, this.streakMat);
+      m.visible = false;
+      m.renderOrder = 3;
+      this.streaks.push(m);
+      this.streakSeed.push({ off: i / STREAKS, side: ((i * 7) % STREAKS) / (STREAKS - 1) * 2 - 1, up: ((i * 4) % STREAKS) / (STREAKS - 1) });
+      this.scene.add(m);
+    }
 
     // 불덩이: 바닥 표시(고리) + 떨어지는 공
     const ringGeo = new RingGeometry(0.75, 1, 28);
@@ -305,6 +332,82 @@ export class GameView {
     this.tiles.instanceMatrix.needsUpdate = true;
   }
 
+  /** 지금 밟고 있는 면의 효과를 캐릭터에 보여준다. */
+  private updateAura(w: Runner, dt: number): void {
+    const r = w.rider;
+    const on = r.attached && w.alive;
+    const kind: FaceKind = on ? w.topKind : 'normal';
+    const p = this.player.position;
+    const fx = this.effects;
+    this.kindColor.set(FACE_INFO[kind].color);
+    const hex = this.kindColor.getHex();
+
+    // 새 효과를 받으면 발밑에서 한 번 퍼진다
+    if (kind !== this.auraKind) {
+      if (kind !== 'normal') fx.burst(p.x, p.y + 0.4, p.z, 14, hex, 2.6, { up: 0.5, gravity: 2, life: 0.45, size: 0.11 });
+      this.auraKind = kind;
+    }
+
+    // 발밑 원도 효과 색으로
+    this.blobFill.color.copy(kind === 'normal' ? this.baseColor : this.kindColor);
+    this.blobEdge.color.copy(this.blobFill.color);
+    this.blobFill.opacity = kind === 'normal' ? 0.4 : 0.55;
+
+    // 몸 색: 효과 색으로 물든다
+    this.playerMat.color.copy(this.baseColor).lerp(this.kindColor, kind === 'normal' ? 0 : 0.45);
+    this.playerMat.emissive.copy(this.kindColor).multiplyScalar(kind === 'normal' ? 0 : 0.3);
+
+    // 통통: 뛰어오를 때 늘어나고 착지 때 눌린다
+    const stretch = kind === 'bounce' ? Math.max(-0.25, Math.min(0.3, r.vh * 0.05)) : 0;
+    this.player.scale.set(1 - stretch * 0.5, 1 + stretch, 1 - stretch * 0.5);
+    if (kind === 'bounce' && this.wasGrounded && !r.grounded && r.vh > 0) {
+      fx.burst(p.x, p.y + 0.05, p.z, 12, hex, 2.4, { up: 0.15, gravity: 0, life: 0.35, size: 0.1 });
+    }
+    this.wasGrounded = r.grounded;
+
+    // 선 이펙트
+    let dx = 0, dz = 0, speed = 0, len = 0, spread = 0.55, lo = 0.15, hi = 0.95, back = false;
+    const arrow = on ? w.arrow() : null;
+    const sp = Math.hypot(r.vu, r.vv);
+    if (kind === 'wind' && arrow) { dx = arrow[0]; dz = arrow[1]; speed = 7; len = 1.2; spread = 0.7; }
+    else if (kind === 'belt' && arrow && r.grounded) { dx = arrow[0]; dz = arrow[1]; speed = 2.6; len = 0.5; spread = 0.6; lo = 0.02; hi = 0.04; }
+    else if (kind === 'speed' && sp > 1) { dx = -r.vu / sp; dz = -r.vv / sp; speed = 6; len = 0.9; spread = 0.3; lo = 0.2; hi = 0.8; back = true; }
+    const show = len > 0;
+    for (let i = 0; i < STREAKS; i++) {
+      const m = this.streaks[i];
+      m.visible = show;
+      if (!show) continue;
+      const sd = this.streakSeed[i];
+      const range = back ? 1.6 : 2.4;
+      const t = (this.time * speed / range + sd.off) % 1;
+      const along = back ? 0.2 + t * range : (t - 0.5) * range;
+      const fade = Math.sin(t * Math.PI);
+      m.position.set(p.x + dx * along - dz * sd.side * spread, p.y + lo + sd.up * (hi - lo), p.z + dz * along + dx * sd.side * spread);
+      m.rotation.set(0, Math.atan2(dx, dz), 0);
+      const thick = kind === 'belt' ? 0.08 : 0.055;
+      m.scale.set(thick, kind === 'belt' ? 0.015 : thick, len * (0.3 + 0.7 * fade));
+    }
+    if (show) this.streakMat.color.setHex(kind === 'wind' ? 0xe8e0ff : hex);
+
+    // 알갱이
+    this.auraTimer -= dt;
+    if (kind !== 'normal' && this.auraTimer <= 0) {
+      this.auraTimer = this.lowQuality ? 0.14 : 0.07;
+      if (kind === 'ice') {
+        const a = Math.random() * Math.PI * 2;
+        fx.burst(p.x + Math.cos(a) * 0.35, p.y + 0.1 + Math.random() * 0.8, p.z + Math.sin(a) * 0.35, 1, Math.random() < 0.5 ? 0xffffff : hex, 0.3, { up: 0.3, gravity: 0.5, life: 0.6, size: 0.08 });
+      } else if (kind === 'speed' && sp > 1) {
+        fx.burst(p.x, p.y + 0.3 + Math.random() * 0.4, p.z, 1, hex, 0.4, { up: 0.2, gravity: 0, life: 0.35, size: 0.12 });
+      } else if (kind === 'belt' && arrow && r.grounded) {
+        fx.burst(p.x, p.y + 0.05, p.z, 1, hex, 1.8, { dir: [arrow[0], arrow[1]], up: 0.6, gravity: 6, life: 0.3, size: 0.07 });
+      } else if (kind === 'wind' && arrow) {
+        fx.burst(p.x - arrow[0] * 0.8, p.y + 0.2 + Math.random() * 0.7, p.z - arrow[1] * 0.8, 1, 0xe8e0ff, 4, { dir: [arrow[0], arrow[1]], up: 0, gravity: 0, life: 0.4, size: 0.05 });
+      } else if (kind === 'bounce' && r.grounded) {
+        fx.burst(p.x, p.y + 0.05, p.z, 1, hex, 1, { up: 1, gravity: 4, life: 0.3, size: 0.07 });
+      }
+    }
+  }
+
   snapCamera(): void {
     const w = this.world;
     if (!w) return;
@@ -335,6 +438,7 @@ export class GameView {
         if (s !== null) this.blob.position.set(this.player.position.x, s + 0.03, this.player.position.z);
         // 표면이 기울어진 동안(구르는 중)에도 수평으로 둔다.
       } else this.blob.visible = false;
+      this.updateAura(w, dt);
 
       // 불덩이
       for (let i = 0; i < MAX_FIRE; i++) {

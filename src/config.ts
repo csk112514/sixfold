@@ -29,7 +29,7 @@ export const TRACK = {
 
 export const CUBE = {
   /** 큐브 한 변 = 타일 한 칸. */
-  size: 3,
+  size: 4,
   /** 앞으로 / 옆으로 구르기, 제자리 돌리기 시간. */
   roll: 0.45,
   sideRoll: 0.45,
@@ -65,13 +65,13 @@ export const PLAYER = {
 };
 
 export const FACES = {
-  ice: { accel: 5.5, maxEntrySpeed: 3.2 },
-  wind: { speed: 2.2, accel: 9 },
-  belt: { speed: 2.2 },
+  ice: { accel: 3.2, maxEntrySpeed: 4 },
+  wind: { speed: 3.6, accel: 12 },
+  belt: { speed: 3.4 },
   /** 통통: 착지하면 저절로 다시 튀어 오른다. 점프도 더 높다. */
-  bounce: { velocity: 4, jumpMul: 1.1, jumpBelow: 0.45 },
+  bounce: { velocity: 7, jumpMul: 1.45, jumpBelow: 0.6 },
   /** 질주: 훨씬 빨리 달린다. */
-  speed: { speedMul: 1.5 },
+  speed: { speedMul: 2 },
 };
 
 export const HAZARDS = {
@@ -103,8 +103,8 @@ export const SCORE = {
 
 export const CAMERA = {
   fov: 48,
-  offset: [0, 13.5, 10] as [number, number, number],
-  look: [0, 0.5, -6.5] as [number, number, number],
+  offset: [0, 15.5, 13] as [number, number, number],
+  look: [0, 0.5, -5.5] as [number, number, number],
   follow: 6,
   shakeAmount: 0.08,
 };
