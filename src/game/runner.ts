@@ -45,8 +45,9 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const HALF = CUBE.size / 2;
 
 /** 세로 중력. 점프 버튼을 누르고 있으면 꼭대기 근처에서만 살짝 약해진다. */
-export function gravityAt(vh: number, hold = false): number {
-  return hold && Math.abs(vh) < PLAYER.hangBand ? PLAYER.gravity * PLAYER.hangMul : PLAYER.gravity;
+export function gravityAt(vh: number, jumping = false, held = false): number {
+  if (!jumping) return PLAYER.baseGravity;
+  return held && Math.abs(vh) < PLAYER.hangBand ? PLAYER.gravity * PLAYER.hangMul : PLAYER.gravity;
 }
 
 export class Rider {
@@ -261,7 +262,7 @@ export class Runner {
       else r.grounded = false;
     }
     if (!r.grounded) {
-      r.vh = Math.max(-PLAYER.maxFallSpeed, r.vh - gravityAt(r.vh, r.hang && this.jumpHeld) * dt);
+      r.vh = Math.max(-PLAYER.maxFallSpeed, r.vh - gravityAt(r.vh, r.hang, this.jumpHeld) * dt);
       r.y += r.vh * dt;
       if (support !== null && r.y <= support) {
         this.events.push({ type: 'land', speed: -r.vh, x: r.world.x, y: r.world.y, z: r.world.z });

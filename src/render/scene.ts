@@ -105,6 +105,7 @@ export class GameView {
   private auraKind: FaceKind = 'normal';
   private auraTimer = 0;
   private wasGrounded = true;
+  private squash = 0;
   private readonly fireMarks: Mesh[] = [];
   private readonly fireBalls: Mesh[] = [];
   private readonly flameWall: Mesh;
@@ -351,7 +352,11 @@ export class GameView {
     this.playerMat.emissive.copy(this.kindColor).multiplyScalar(kind === 'normal' ? 0 : 0.3);
 
     // 통통: 뛰어오를 때 늘어나고 착지 때 눌린다
-    const stretch = kind === 'bounce' ? Math.max(-0.25, Math.min(0.3, r.vh * 0.05)) : 0;
+    // 점프할 때마다 탱탱볼처럼 늘어나고, 착지하면 잠깐 눌린다
+    if (r.grounded && !this.wasGrounded && on) this.squash = 1;
+    this.squash = Math.max(0, this.squash - dt * 6);
+    const air = on && !r.grounded ? Math.max(-0.2, Math.min(0.3, r.vh * 0.03)) : 0;
+    const stretch = air - this.squash * 0.3;
     this.player.scale.set(1 - stretch * 0.5, 1 + stretch, 1 - stretch * 0.5);
     if (kind === 'bounce' && this.wasGrounded && !r.grounded && r.vh > 0) {
       fx.burst(p.x, p.y + 0.05, p.z, 12, hex, 2.4, { up: 0.15, gravity: 0, life: 0.35, size: 0.1 });
