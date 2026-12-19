@@ -41,10 +41,10 @@ export const CUBE = {
 /** 뒤에서부터 길이 용암에 가라앉는다 (줄/초). 큐브가 선 칸이 가라앉으면 끝. */
 export const COLLAPSE = {
   startRow: -4,
-  speedStart: 0.3,
-  speedMax: 0.7,
+  speedStart: 0.45,
+  speedMax: 0.9,
   /** 큐브보다 이만큼 넘게 뒤처지지는 않는다 (멀리 달아나도 압박 유지). */
-  maxLead: 7,
+  maxLead: 4.5,
   /** 큐브가 선 줄 + 이 값까지 가라앉으면 큐브도 빠진다. */
   sinkAt: 0.7,
 };
@@ -69,7 +69,7 @@ export const PLAYER = {
 };
 
 export const FACES = {
-  ice: { accel: 3.2, maxEntrySpeed: 4 },
+  ice: { accel: 6, maxEntrySpeed: 3.2 },
   wind: { speed: 3.6, accel: 12 },
   belt: { speed: 3.4 },
   /** 통통: 더 높이 튄다. */

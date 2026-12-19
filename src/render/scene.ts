@@ -335,7 +335,7 @@ export class GameView {
   private updateAura(w: Runner, dt: number): void {
     const r = w.rider;
     const on = r.attached && w.alive;
-    const kind: FaceKind = on ? w.topKind : 'normal';
+    const kind: FaceKind = on ? w.riderKind : 'normal';
     const p = this.player.position;
     const fx = this.effects;
     this.kindColor.set(FACE_INFO[kind].color);
@@ -368,7 +368,7 @@ export class GameView {
     const arrow = on ? w.arrow() : null;
     const sp = Math.hypot(r.vu, r.vv);
     if (kind === 'wind' && arrow) { dx = arrow[0]; dz = arrow[1]; speed = 7; len = 1.2; spread = 0.7; }
-    else if (kind === 'belt' && arrow && r.grounded) { dx = arrow[0]; dz = arrow[1]; speed = 2.6; len = 0.5; spread = 0.6; lo = 0.02; hi = 0.04; }
+    else if (kind === 'belt' && arrow) { dx = arrow[0]; dz = arrow[1]; speed = 2.6; len = 0.5; spread = 0.6; lo = 0.02; hi = 0.04; }
     else if (kind === 'speed' && sp > 1) { dx = -r.vu / sp; dz = -r.vv / sp; speed = 6; len = 0.9; spread = 0.3; lo = 0.2; hi = 0.8; back = true; }
     const show = len > 0;
     for (let i = 0; i < STREAKS; i++) {
@@ -396,7 +396,7 @@ export class GameView {
         fx.burst(p.x + Math.cos(a) * 0.35, p.y + 0.1 + Math.random() * 0.8, p.z + Math.sin(a) * 0.35, 1, Math.random() < 0.5 ? 0xffffff : hex, 0.3, { up: 0.3, gravity: 0.5, life: 0.6, size: 0.08 });
       } else if (kind === 'speed' && sp > 1) {
         fx.burst(p.x, p.y + 0.3 + Math.random() * 0.4, p.z, 1, hex, 0.4, { up: 0.2, gravity: 0, life: 0.35, size: 0.12 });
-      } else if (kind === 'belt' && arrow && r.grounded) {
+      } else if (kind === 'belt' && arrow) {
         fx.burst(p.x, p.y + 0.05, p.z, 1, hex, 1.8, { dir: [arrow[0], arrow[1]], up: 0.6, gravity: 6, life: 0.3, size: 0.07 });
       } else if (kind === 'wind' && arrow) {
         fx.burst(p.x - arrow[0] * 0.8, p.y + 0.2 + Math.random() * 0.7, p.z - arrow[1] * 0.8, 1, 0xe8e0ff, 4, { dir: [arrow[0], arrow[1]], up: 0, gravity: 0, life: 0.4, size: 0.05 });

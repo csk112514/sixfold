@@ -116,6 +116,13 @@ export class Runner {
     return difficulty(this.cube.row);
   }
 
+  /** 캐릭터가 지금 받는 면 효과: 윗면 범위 안이면 (공중이어도) 윗면 효과. */
+  get riderKind(): FaceKind {
+    const r = this.rider;
+    if (!r.attached || Math.abs(r.u) > HALF || Math.abs(r.v) > HALF) return 'normal';
+    return this.topKind;
+  }
+
   get topKind(): FaceKind {
     return CUBE_FACES[this.cube.top].kind;
   }
@@ -210,7 +217,8 @@ export class Runner {
       this.stepDetached(dt);
       return;
     }
-    const kind = this.topKind;
+    // 면 효과는 공중이어도 윗면 범위 안에 있으면 받는다.
+    const kind = this.riderKind;
     const speed = PLAYER.moveSpeed * (kind === 'speed' ? FACES.speed.speedMul : 1);
     let tu = input.moveX * speed;
     let tv = input.moveZ * speed;
@@ -220,18 +228,18 @@ export class Runner {
       tu += arrow[0] * FACES.wind.speed;
       tv += arrow[1] * FACES.wind.speed;
     }
-    if (arrow && kind === 'belt' && r.grounded) {
+    if (arrow && kind === 'belt') {
       tu += arrow[0] * FACES.belt.speed;
       tv += arrow[1] * FACES.belt.speed;
     }
-    let accel = r.grounded ? (kind === 'ice' ? FACES.ice.accel : PLAYER.groundAccel) : PLAYER.airAccel;
-    if (kind === 'wind' && !r.grounded) accel = Math.max(accel, FACES.wind.accel);
+    let accel = kind === 'ice' ? FACES.ice.accel : r.grounded ? PLAYER.groundAccel : PLAYER.airAccel;
+    if (kind === 'wind') accel = Math.max(accel, FACES.wind.accel);
     const du = tu - r.vu, dv = tv - r.vv;
     const dl = Math.hypot(du, dv);
     const maxDv = accel * dt;
     if (dl <= maxDv) { r.vu = tu; r.vv = tv; } else { r.vu += (du / dl) * maxDv; r.vv += (dv / dl) * maxDv; }
 
-    if (kind === 'ice' && r.grounded) {
+    if (kind === 'ice') {
       const sp = Math.hypot(r.vu, r.vv);
       if (sp > FACES.ice.maxEntrySpeed) { r.vu *= FACES.ice.maxEntrySpeed / sp; r.vv *= FACES.ice.maxEntrySpeed / sp; }
     }
