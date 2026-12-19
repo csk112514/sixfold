@@ -52,9 +52,9 @@ export const COLLAPSE = {
 export const PLAYER = {
   radius: 0.26,
   height: 0.9,
-  moveSpeed: 5.0,
-  groundAccel: 50,
-  airAccel: 40,
+  moveSpeed: 6.5,
+  groundAccel: 65,
+  airAccel: 50,
   gravity: 18,
   maxFallSpeed: 25,
   jumpVelocity: 9.6,
@@ -71,7 +71,7 @@ export const FACES = {
   /** 통통: 착지하면 저절로 다시 튀어 오른다. 점프도 더 높다. */
   bounce: { velocity: 4, jumpMul: 1.1, jumpBelow: 0.45 },
   /** 질주: 훨씬 빨리 달린다. */
-  speed: { speedMul: 1.75 },
+  speed: { speedMul: 1.5 },
 };
 
 export const HAZARDS = {
