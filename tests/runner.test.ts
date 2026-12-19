@@ -63,7 +63,7 @@ describe('runner', () => {
     expect(w.rider.attached).toBe(false);
     expect(w.alive).toBe(false);
     expect(w.cause).toBe('fell');
-    steps(w, 80);
+    steps(w, 100);
     expect(w.over).toBe(true);
   });
 
@@ -71,7 +71,7 @@ describe('runner', () => {
     const w = new Runner(1);
     steps(w, 1, { ...NO_INPUT, jumpPressed: true });
     expect(w.rider.grounded).toBe(false);
-    steps(w, 80);
+    steps(w, 100);
     expect(w.rider.grounded).toBe(true);
   });
 

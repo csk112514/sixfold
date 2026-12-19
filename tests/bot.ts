@@ -80,7 +80,8 @@ export function botInput(w: Runner): SimInput {
     const dist = (p - f.pos) * f.sign - (PLAYER.radius + 0.05);
     const closing = HAZARDS.flameSpeed - (f.axis === 0 ? r.vu : r.vv) * f.sign;
     const tArrive = Math.max(0, HAZARDS.flameWarn - f.t) + dist / Math.max(1, closing);
-    const land = r.grounded || (kind === 'bounce' && r.h < FACES.bounce.jumpBelow) ? 0 : (r.vh + Math.sqrt(Math.max(0, r.vh * r.vh + 2 * g * r.h))) / g;
+    const gf = PLAYER.fallGravity;
+    const land = r.grounded || (kind === 'bounce' && r.h < FACES.bounce.jumpBelow) ? 0 : (r.vh + Math.sqrt(Math.max(0, r.vh * r.vh + 2 * gf * r.h))) / gf;
     if (dist > -0.2 && tArrive <= land + rise + 1 / 30 && land < 0.1) jump = true;
     if (kind === 'bounce' && r.h < FACES.bounce.jumpBelow && dist > -0.2 && tArrive < 0.4) jump = true;
   }

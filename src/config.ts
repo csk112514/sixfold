@@ -55,9 +55,15 @@ export const PLAYER = {
   moveSpeed: 6.5,
   groundAccel: 65,
   airAccel: 50,
-  gravity: 18,
-  maxFallSpeed: 25,
-  jumpVelocity: 9.6,
+  /** 올라갈 때 / 꼭대기 근처(|속도| < hangBand) / 내려갈 때 중력: 슉 올라가서 떠 있다가 슉 내려온다. */
+  gravity: 40,
+  /** 점프가 아닐 때(발을 헛디딤, 통통 자동 튀기) 중력. */
+  baseGravity: 18,
+  hangGravity: 9,
+  hangBand: 3,
+  fallGravity: 55,
+  maxFallSpeed: 30,
+  jumpVelocity: 14,
   coyoteTime: 0.1,
   jumpBuffer: 0.12,
   /** 서 있는 표면이 이만큼 안쪽으로 꺼지는 것까지는 붙어서 따라간다. */

@@ -42,6 +42,13 @@ export interface Gem { u: number; v: number; life: number; age: number }
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const HALF = CUBE.size / 2;
 
+/** 세로 속도에 따른 중력. 꼭대기 근처에서만 약해서 오래 떠 있다. */
+export function gravityAt(vh: number, hang = true): number {
+  if (!hang) return PLAYER.baseGravity;
+  if (Math.abs(vh) < PLAYER.hangBand) return PLAYER.hangGravity;
+  return vh > 0 ? PLAYER.gravity : PLAYER.fallGravity;
+}
+
 export class Rider {
   u = 0;
   v = 0;
@@ -52,6 +59,8 @@ export class Rider {
   vu = 0;
   vv = 0;
   vh = 0;
+  /** 직접 뛴 점프면 꼭대기에서 떠 있는다. 통통 면의 자동 튀기는 그냥 포물선. */
+  hang = false;
   grounded = true;
   coyote = 0;
   jumpBuffer = 0;
@@ -228,6 +237,7 @@ export class Runner {
     const canJump = r.coyote > 0 || (kind === 'bounce' && r.h < FACES.bounce.jumpBelow && r.vh <= FACES.bounce.velocity);
     if (r.jumpBuffer > 0 && canJump) {
       r.vh = PLAYER.jumpVelocity * (kind === 'bounce' ? FACES.bounce.jumpMul : 1);
+      r.hang = true;
       r.grounded = false;
       r.coyote = 0;
       r.jumpBuffer = 0;
@@ -248,13 +258,14 @@ export class Runner {
       else r.grounded = false;
     }
     if (!r.grounded) {
-      r.vh = Math.max(-PLAYER.maxFallSpeed, r.vh - PLAYER.gravity * dt);
+      r.vh = Math.max(-PLAYER.maxFallSpeed, r.vh - gravityAt(r.vh, r.hang) * dt);
       r.y += r.vh * dt;
       if (support !== null && r.y <= support) {
         this.events.push({ type: 'land', speed: -r.vh, x: r.world.x, y: r.world.y, z: r.world.z });
         r.y = support;
         r.vh = 0;
         r.grounded = true;
+        r.hang = false;
       }
     }
     r.h = r.y - (support ?? c.pos.y + HALF);
@@ -268,6 +279,7 @@ export class Runner {
     if (this.topKind !== 'bounce' || !r.grounded || !r.attached) return;
     const jumped = r.jumpBuffer > 0;
     r.vh = jumped ? PLAYER.jumpVelocity * FACES.bounce.jumpMul : FACES.bounce.velocity;
+    r.hang = jumped;
     r.jumpBuffer = 0;
     r.grounded = false;
     r.coyote = 0;
@@ -286,7 +298,7 @@ export class Runner {
 
   private stepDetached(dt: number): void {
     const r = this.rider;
-    r.fallVel.y = Math.max(-PLAYER.maxFallSpeed, r.fallVel.y - PLAYER.gravity * dt);
+    r.fallVel.y = Math.max(-PLAYER.maxFallSpeed, r.fallVel.y - gravityAt(r.fallVel.y, false) * dt);
     r.world.addScaledVector(r.fallVel, dt);
   }
 
