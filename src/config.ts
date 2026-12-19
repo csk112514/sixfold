@@ -69,9 +69,11 @@ export const PLAYER = {
 };
 
 export const FACES = {
-  ice: { accel: 6, maxEntrySpeed: 3.2 },
+  /** 중력: 윗면 범위 안에서는 중력이 이만큼 세진다 (낮고 빠르게 튐). */
+  gravity: { mul: 1.6 },
   wind: { speed: 3.6, accel: 12 },
-  belt: { speed: 3.4 },
+  /** 둥실: 윗면 범위 안에서는 중력이 약해진다 (높고 느리게 튐). */
+  float: { mul: 0.7 },
   /** 통통: 더 높이 튄다. */
   bounce: { jumpMul: 1.3 },
   /** 질주: 훨씬 빨리 달린다. */

@@ -2,7 +2,7 @@
 // 일반 면 말고 다섯 면은 대놓고 해롭지는 않지만, 상황에 따라 방해가 되는 효과다.
 import { FACE_NORMALS, Vec3i } from './orientation';
 
-export type FaceKind = 'normal' | 'ice' | 'wind' | 'belt' | 'bounce' | 'speed';
+export type FaceKind = 'normal' | 'gravity' | 'wind' | 'float' | 'bounce' | 'speed';
 
 export interface FaceEffect {
   kind: FaceKind;
@@ -14,9 +14,9 @@ export interface FaceEffect {
 
 export const FACE_INFO: Record<FaceKind, Omit<FaceEffect, 'localArrow'>> = {
   normal: { kind: 'normal', label: 'Normal', color: '#e6e2d8' },
-  ice: { kind: 'ice', label: 'Ice', color: '#8fe3ff' },
+  gravity: { kind: 'gravity', label: 'Gravity', color: '#ff6b9a' },
   wind: { kind: 'wind', label: 'Wind', color: '#b9a4ff' },
-  belt: { kind: 'belt', label: 'Belt', color: '#ff8a1f' },
+  float: { kind: 'float', label: 'Float', color: '#ff8a1f' },
   bounce: { kind: 'bounce', label: 'Bounce', color: '#7bd84c' },
   speed: { kind: 'speed', label: 'Speed', color: '#ffd23f' },
 };
@@ -26,10 +26,10 @@ function face(kind: FaceKind, localArrow: Vec3i | null): FaceEffect {
 }
 
 export const CUBE_FACES: readonly FaceEffect[] = [
-  face('belt', [0, 1, 0]), // +X
+  face('float', null), // +X
   face('wind', [0, 0, 1]), // -X
   face('normal', null), // +Y
-  face('ice', null), // -Y
+  face('gravity', null), // -Y
   face('bounce', null), // +Z
   face('speed', null), // -Z
 ];

@@ -26,7 +26,8 @@ export function botInput(w: Runner): SimInput {
     tu = d[0] * 0.95;
     tv = d[1] * 0.95;
     // 저절로 튀는 동안에 굴린다: 내려오기 전에 새 윗면 위로 갈 수 있으면 된다.
-    const tl = r.grounded ? 0 : (r.vh + Math.sqrt(Math.max(0, r.vh * r.vh + 2 * PLAYER.gravity * Math.max(0, r.h)))) / PLAYER.gravity;
+    const gk = PLAYER.gravity * w.gravityMul();
+    const tl = r.grounded ? 0 : (r.vh + Math.sqrt(Math.max(0, r.vh * r.vh + 2 * gk * Math.max(0, r.h)))) / gk;
     const need = Math.max(0, Math.hypot(d[0] * CUBE.size - r.u, d[1] * CUBE.size - r.v) - (HALF - 0.7));
     const vmax = PLAYER.moveSpeed * (kind === 'speed' ? FACES.speed.speedMul : 1);
     const ready = tl > CUBE.roll + 0.03 && need / (vmax * 0.9) < tl - 0.08;
@@ -50,7 +51,7 @@ export function botInput(w: Runner): SimInput {
       if (s > best.s) best = { u, v, s };
     }
 
-  const accel = kind === 'ice' ? FACES.ice.accel : PLAYER.groundAccel;
+  const accel = PLAYER.groundAccel;
   const sp = Math.hypot(r.vu, r.vv);
   const stop = r.grounded && sp > 0 && !c.busy ? sp / (2 * accel) : 0;
   const ex = best.u - (r.u + r.vu * stop), ez = best.v - (r.v + r.vv * stop);
@@ -61,14 +62,14 @@ export function botInput(w: Runner): SimInput {
   const dl = Math.hypot(dvx, dvz);
   if (dl > maxV) { dvx = (dvx / dl) * maxV; dvz = (dvz / dl) * maxV; }
   const a = w.arrow();
-  if (a && !c.busy && (kind === 'wind' || kind === 'belt')) {
-    const push = kind === 'wind' ? FACES.wind.speed : FACES.belt.speed;
+  if (a && !c.busy && kind === 'wind') {
+    const push = FACES.wind.speed;
     dvx -= a[0] * push;
     dvz -= a[1] * push;
   }
   // 불길: 저절로 튀니까, 불길이 지나갈 때 바닥 근처에 있으면 안 된다.
   // 다음 착지들이 불길 도착 시각과 겹치면 불길이 가는 쪽으로 달려서 늦춘다 (또는 반대로 넘어간다).
-  const g = PLAYER.gravity;
+  const g = PLAYER.gravity * w.gravityMul();
   const v0 = PLAYER.jumpVelocity * (kind === 'bounce' ? FACES.bounce.jumpMul : 1);
   const period = (2 * v0) / g;
   const tLand = r.grounded ? 0 : (r.vh + Math.sqrt(Math.max(0, r.vh * r.vh + 2 * g * Math.max(0, r.h)))) / g;

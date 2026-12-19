@@ -62,6 +62,8 @@ export class Rider {
   vh = 0;
   /** 직접 뛴 점프면 꼭대기에서 떠 있는다. 통통 면의 자동 튀기는 그냥 포물선. */
   hang = false;
+  /** 떨어져서 바닥에 닿았다. */
+  landed = false;
   grounded = true;
   /** 면에서 떨어져 나가면 월드 좌표로 떨어진다. */
   attached = true;
@@ -114,6 +116,12 @@ export class Runner {
 
   get difficulty(): number {
     return difficulty(this.cube.row);
+  }
+
+  /** 윗면 효과에 따른 중력 배율 (중력 면은 세게, 둥실 면은 약하게). */
+  gravityMul(): number {
+    const k = this.riderKind;
+    return k === 'gravity' ? FACES.gravity.mul : k === 'float' ? FACES.float.mul : 1;
   }
 
   /** 캐릭터가 지금 받는 면 효과: 윗면 범위 안이면 (공중이어도) 윗면 효과. */
@@ -228,21 +236,13 @@ export class Runner {
       tu += arrow[0] * FACES.wind.speed;
       tv += arrow[1] * FACES.wind.speed;
     }
-    if (arrow && kind === 'belt') {
-      tu += arrow[0] * FACES.belt.speed;
-      tv += arrow[1] * FACES.belt.speed;
-    }
-    let accel = kind === 'ice' ? FACES.ice.accel : r.grounded ? PLAYER.groundAccel : PLAYER.airAccel;
+    let accel = r.grounded ? PLAYER.groundAccel : PLAYER.airAccel;
     if (kind === 'wind') accel = Math.max(accel, FACES.wind.accel);
     const du = tu - r.vu, dv = tv - r.vv;
     const dl = Math.hypot(du, dv);
     const maxDv = accel * dt;
     if (dl <= maxDv) { r.vu = tu; r.vv = tv; } else { r.vu += (du / dl) * maxDv; r.vv += (dv / dl) * maxDv; }
 
-    if (kind === 'ice') {
-      const sp = Math.hypot(r.vu, r.vv);
-      if (sp > FACES.ice.maxEntrySpeed) { r.vu *= FACES.ice.maxEntrySpeed / sp; r.vv *= FACES.ice.maxEntrySpeed / sp; }
-    }
     r.u += r.vu * dt;
     r.v += r.vv * dt;
     const c = this.cube;
@@ -253,7 +253,7 @@ export class Runner {
       else r.grounded = false;
     }
     if (!r.grounded) {
-      r.vh = Math.max(-PLAYER.maxFallSpeed, r.vh - gravityAt(r.vh, r.hang, this.jumpHeld) * dt);
+      r.vh = Math.max(-PLAYER.maxFallSpeed, r.vh - gravityAt(r.vh, r.hang, this.jumpHeld) * this.gravityMul() * dt);
       r.y += r.vh * dt;
       if (support !== null && r.y <= support) {
         this.events.push({ type: 'land', speed: -r.vh, x: r.world.x, y: r.world.y, z: r.world.z });
@@ -285,13 +285,25 @@ export class Runner {
     this.updateRiderWorld();
     r.attached = false;
     r.fallVel.set(r.vu, r.vh, r.vv);
-    this.die('fell');
+    r.landed = false;
   }
 
+  /** 큐브에서 떨어진 캐릭터: 바닥(길 돌 또는 용암)에 닿는 순간 끝난다. */
   private stepDetached(dt: number): void {
     const r = this.rider;
+    if (r.landed) return;
     r.fallVel.y = Math.max(-PLAYER.maxFallSpeed, r.fallVel.y - gravityAt(r.fallVel.y) * dt);
     r.world.addScaledVector(r.fallVel, dt);
+    const row = Math.round(-r.world.z / CUBE.size);
+    const lane = Math.round(r.world.x / CUBE.size) + CENTER_LANE;
+    const onTile = row >= Math.ceil(this.collapse) && this.track.isSolid(row, lane);
+    const floor = onTile ? 0 : RENDER.lavaY;
+    if (r.world.y <= floor) {
+      r.world.y = floor;
+      r.fallVel.set(0, 0, 0);
+      r.landed = true;
+      this.die('fell');
+    }
   }
 
   private stepDead(dt: number): void {

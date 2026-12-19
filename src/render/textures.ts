@@ -68,22 +68,18 @@ export function drawFaceTile(ctx: CanvasRenderingContext2D, x: number, y: number
       ctx.arc(0, 0, r * 0.18, 0, Math.PI * 2);
       ctx.fill();
       break;
-    case 'ice':
-      for (let i = 0; i < 3; i++) {
-        ctx.save();
-        ctx.rotate((i * Math.PI) / 3);
-        ctx.beginPath();
-        ctx.moveTo(0, -r);
-        ctx.lineTo(0, r);
-        for (const sgn of [-1, 1]) {
-          ctx.moveTo(0, sgn * r * 0.55);
-          ctx.lineTo(r * 0.28, sgn * r * 0.8);
-          ctx.moveTo(0, sgn * r * 0.55);
-          ctx.lineTo(-r * 0.28, sgn * r * 0.8);
-        }
-        ctx.stroke();
-        ctx.restore();
-      }
+    case 'gravity':
+      // 무게추: 사다리꼴 몸통 + 고리
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.55, -r * 0.25);
+      ctx.lineTo(r * 0.55, -r * 0.25);
+      ctx.lineTo(r * 0.9, r * 0.9);
+      ctx.lineTo(-r * 0.9, r * 0.9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.55, r * 0.3, 0, Math.PI * 2);
+      ctx.stroke();
       break;
     case 'bounce':
       // 스프링
@@ -111,23 +107,23 @@ export function drawFaceTile(ctx: CanvasRenderingContext2D, x: number, y: number
       ctx.closePath();
       ctx.fill();
       break;
+    case 'float':
+      // 풍선
+      ctx.beginPath();
+      ctx.ellipse(0, -r * 0.3, r * 0.55, r * 0.68, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(0, r * 0.38);
+      ctx.bezierCurveTo(r * 0.3, r * 0.6, -r * 0.3, r * 0.8, 0, r);
+      ctx.stroke();
+      break;
     default:
       break;
   }
   if (arrowAngle !== null) {
     ctx.save();
     ctx.rotate(arrowAngle);
-    if (kind === 'belt') {
-      // triple chevrons
-      for (let i = 0; i < 3; i++) {
-        const yy = r * 0.85 - i * r * 0.7;
-        ctx.beginPath();
-        ctx.moveTo(-r * 0.7, yy);
-        ctx.lineTo(0, yy - r * 0.55);
-        ctx.lineTo(r * 0.7, yy);
-        ctx.stroke();
-      }
-    } else if (kind === 'wind') {
+    if (kind === 'wind') {
       // three wavy streaks with an arrow head
       for (const xx of [-r * 0.6, 0, r * 0.6]) {
         ctx.beginPath();
