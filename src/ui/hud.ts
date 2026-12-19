@@ -26,6 +26,8 @@ export class Hud {
   private topImg: HTMLImageElement;
   private slots: { img: HTMLImageElement; dir: RollDir }[] = [];
   private effect: HTMLElement;
+  private edge: HTMLElement;
+  private lastEdge = '';
   private toastEl: HTMLElement;
   private toastTimer = 0;
   private cache = new Map<string, string>();
@@ -36,6 +38,8 @@ export class Hud {
 
   constructor(parent: HTMLElement) {
     this.root = el('div', 'hud hidden', parent);
+    // 받고 있는 면 효과 색을 화면 가장자리에 아주 살짝
+    this.edge = el('div', 'hud-edge', this.root);
     const stats = el('div', 'hud-stats', this.root);
     this.score = el('div', 'hud-score', stats, '0');
     this.gems = el('div', 'hud-gems', stats, '◆ 0');
@@ -118,6 +122,14 @@ export class Hud {
       this.effect.textContent = eff;
       this.effect.style.color = FACE_INFO[kind].color;
       this.effect.classList.toggle('on', !!eff);
+    }
+
+    const rk = w.alive ? w.riderKind : 'normal';
+    const edge = rk === 'normal' ? '' : FACE_INFO[rk].color;
+    if (edge !== this.lastEdge) {
+      this.lastEdge = edge;
+      if (edge) this.edge.style.setProperty('--edge', edge);
+      this.edge.classList.toggle('on', !!edge);
     }
 
     if (this.toastTimer > 0) {
