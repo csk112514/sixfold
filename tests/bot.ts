@@ -31,10 +31,9 @@ export function botInput(w: Runner): SimInput {
     const need = Math.max(0, Math.hypot(d[0] * CUBE.size - r.u, d[1] * CUBE.size - r.v) - (HALF - 0.7));
     const vmax = PLAYER.moveSpeed * (kind === 'speed' ? FACES.speed.speedMul : 1);
     const ready = tl > CUBE.roll + 0.03 && need / (vmax * 0.9) < tl - 0.08;
-    const fireSoon = w.fireballs.some((f) => f.delay - f.t < 0.9);
     // 불길이 있으면 내려앉기 전에 다 지나가는 경우에만 굴린다.
     const flameOk = w.flames.every((f) => Math.max(0, HAZARDS.flameWarn - f.t) + (HALF + 0.4 - f.pos * f.sign) / HAZARDS.flameSpeed < tl - 0.1);
-    if (ready && !fireSoon && flameOk) cube = cmd;
+    if (ready && flameOk) cube = cmd;
   }
 
   // 불덩이를 피해 목표 근처에서 가장 안전한 곳
