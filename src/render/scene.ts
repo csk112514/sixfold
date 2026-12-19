@@ -190,14 +190,14 @@ export class GameView {
     this.scene.add(this.player);
     // 발밑 위치 표시: 반투명 원 + 테두리. 공중에 떠 있어도 큐브 윗면에 계속 보인다.
     // 어떤 면 색 위에서도 보이게: 흰 원 + 흰 테두리 + 바깥 어두운 테두리
-    const fill = this.blobFill = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-    const edge = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+    const fill = this.blobFill = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const edge = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
     const dark = new MeshBasicMaterial({ color: 0x14080a, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
     this.mats.push(fill, edge, dark);
     this.blob = new Group();
     const disc = new Mesh(new CircleGeometry(0.55, 32), fill);
     const ring = new Mesh(new RingGeometry(0.47, 0.57, 36), edge);
-    const outer = new Mesh(new RingGeometry(0.57, 0.7, 36), dark);
+    const outer = new Mesh(new RingGeometry(0.57, 0.62, 36), dark);
     disc.rotation.x = ring.rotation.x = outer.rotation.x = -Math.PI / 2;
     disc.renderOrder = 1;
     ring.renderOrder = outer.renderOrder = 2;
@@ -445,7 +445,7 @@ export class GameView {
           const k = Math.min(1, Math.max(0, (this.player.position.y - s) / 4));
           const sc = 1 - 0.3 * k;
           this.blob.scale.set(sc, 1, sc);
-          this.blobFill.opacity = 0.5 + 0.4 * k;
+          this.blobFill.opacity = 0.28 + 0.27 * k;
         }
         // 표면이 기울어진 동안(구르는 중)에도 수평으로 둔다.
       } else this.blob.visible = false;
