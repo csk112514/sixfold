@@ -110,3 +110,21 @@ kbd { display: inline-block; min-width: 3.2em; text-align: center; background: #
   .start-box .btn { width: 200px; }
   .start-menu .best { flex-basis: 100%; }
 }
+
+/* 모바일 조이스틱 (터치 기기에서만) */
+.touch { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
+.stick { position: absolute; width: 132px; height: 132px; margin: -66px 0 0 -66px; border-radius: 50%;
+  background: #ffffff14; border: 2px solid #ffffff40; opacity: 0.55; transition: opacity 0.15s; }
+.stick.on { opacity: 1; transition: none; }
+.stick-l:not(.on) { left: 22%; top: 78%; }
+.stick-r:not(.on) { left: 78%; top: 78%; }
+.stick-knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%;
+  background: #ffffffcc; box-shadow: 0 2px 8px #0008; }
+.stick-r .stick-knob { background: #ff8a1fdd; }
+.touch-pause { position: absolute; right: 12px; top: 12px; width: 44px; height: 44px; border-radius: 12px; border: 0;
+  background: #1a0a08b0; color: #fff; font-size: 16px; letter-spacing: -2px; }
+/* 터치 화면: 큐브 패널은 오른쪽 위로, 키 글자는 숨김 */
+.touch-ui .hud-cube { bottom: auto; top: 66px; right: 12px; font-size: 0.8em; }
+.touch-ui .hud-best { right: 68px; top: 24px; }
+.touch-ui .hud-key { display: none; }
+.touch-ui .hud-effect { bottom: auto; top: 22%; }

@@ -10,6 +10,7 @@ import { FACE_INFO } from './game/faces';
 import { CubeCmd, NO_INPUT, Runner, SimEvent, SimInput } from './game/runner';
 import { GameView } from './render/scene';
 import { Hud } from './ui/hud';
+import { Touch } from './ui/touch';
 import { Menus, Options, Records } from './ui/menus';
 
 type State = 'menu' | 'playing' | 'paused' | 'over';
@@ -33,6 +34,7 @@ class Game {
   private world: Runner;
   private readonly view: GameView;
   private readonly hud: Hud;
+  private readonly touch: Touch;
   private readonly menus: Menus;
   private readonly input: Input;
   private readonly audio = new Audio();
@@ -58,6 +60,9 @@ class Game {
     this.view = new GameView(stage);
     this.hud = new Hud(root);
     this.hud.screenAngle = (dx, dz) => this.view.screenAngleOf(dx, dz);
+    // 모바일 조이스틱은 HUD 안에 둔다 (HUD 와 같이 보이고, 메뉴 화면이 위를 덮는다)
+    this.touch = new Touch(this.hud.root);
+    this.touch.onPause = () => this.pause();
     this.menus = new Menus(root, {
       play: () => this.play(false),
       daily: () => this.play(true),
@@ -125,6 +130,7 @@ class Game {
     this.hud.show(true);
     this.menus.hideAll();
     this.input.clear();
+    this.touch.reset();
     this.state = 'playing';
     this.loop.resetClock();
     this.root.focus();
@@ -140,12 +146,14 @@ class Game {
     if (this.state !== 'playing') return;
     this.state = 'paused';
     this.input.clear();
+    this.touch.reset();
     this.menus.showPause(true);
     this.audio.suspend();
   }
 
   private autoPause(): void {
     this.input.clear();
+    this.touch.reset();
     this.pause();
   }
 
@@ -153,6 +161,7 @@ class Game {
     if (this.state !== 'paused') return;
     this.state = 'playing';
     this.input.clear();
+    this.touch.reset();
     this.menus.showPause(false);
     this.loop.resetClock();
     this.audio.resume();
@@ -168,8 +177,11 @@ class Game {
     if (i.isDown('moveUp')) mz -= 1;
     const l = Math.hypot(mx, mz);
     if (l > 0) { mx /= l; mz /= l; }
+    const [tx, tz] = this.touch.moveVector();
+    if (tx || tz) { mx = tx; mz = tz; }
     const a = i.latestPressedCube();
-    return { moveX: mx, moveZ: mz, jumpPressed: false, cube: a ? CUBE_OF[a] ?? null : null };
+    const cube = this.touch.takeCube() ?? (a ? CUBE_OF[a] ?? null : null);
+    return { moveX: mx, moveZ: mz, jumpPressed: false, cube };
   }
 
   private step(dt: number): void {
