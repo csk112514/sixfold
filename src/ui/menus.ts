@@ -13,6 +13,8 @@ export interface Records {
 
 export interface MenuHandlers {
   play(): void;
+  daily(): void;
+  retry(): void;
   resume(): void;
   toMenu(): void;
   optionsChanged(o: Options): void;
@@ -52,6 +54,7 @@ export class Menus {
       h('div', { class: 'start-box' },
         h('h1', {}, 'SIXFOLD'),
         button('Play', () => { hd.click(); hd.play(); }, 'primary'),
+        button('Daily', () => { hd.click(); hd.daily(); }),
         button('Settings', () => { hd.click(); this.openSettings(this.start); }),
         this.bestBox));
     this.settings = h('div', { class: 'overlay settings hidden' },
@@ -64,7 +67,7 @@ export class Menus {
         h('h2', {}, 'Paused'),
         h('div', { class: 'col' },
           button('Resume', () => { hd.click(); hd.resume(); }, 'primary'),
-          button('Restart', () => { hd.click(); hd.play(); }),
+          button('Restart', () => { hd.click(); hd.retry(); }),
           button('Settings', () => { hd.click(); this.openSettings(this.pause); }),
           button('Main Menu', () => { hd.click(); hd.toMenu(); }))));
     this.overBody = h('div', { class: 'over-body' });
@@ -73,7 +76,7 @@ export class Menus {
         h('h2', {}, 'Game Over'),
         this.overBody,
         h('div', { class: 'col' },
-          button('Retry', () => { hd.click(); hd.play(); }, 'primary'),
+          button('Retry', () => { hd.click(); hd.retry(); }, 'primary'),
           button('Main Menu', () => { hd.click(); hd.toMenu(); }))));
     parent.append(this.start, this.pause, this.over, this.settings);
   }
@@ -124,9 +127,10 @@ export class Menus {
     return box;
   }
 
-  showStart(rec: Records): void {
+  showStart(rec: Records, today = 0): void {
     this.bestBox.replaceChildren();
     if (rec.best > 0) this.bestBox.append(h('span', {}, 'Best'), h('strong', {}, String(rec.best)));
+    if (today > 0) this.bestBox.append(h('span', {}, 'Today'), h('strong', {}, String(today)));
     this.start.classList.remove('hidden');
     this.settings.classList.add('hidden');
     this.pause.classList.add('hidden');
@@ -138,8 +142,9 @@ export class Menus {
     if (!on) this.settings.classList.add('hidden');
   }
 
-  showOver(info: { score: number; rows: number; gems: number; best: number; newBest: boolean }): void {
+  showOver(info: { score: number; rows: number; gems: number; best: number; newBest: boolean; daily?: string }): void {
     this.overBody.replaceChildren(
+      ...(info.daily ? [h('div', { class: 'over-daily' }, `Daily · ${info.daily}`)] : []),
       h('div', { class: 'big-score' }, String(info.score)),
       h('div', { class: 'over-line' }, info.newBest ? 'New Best!' : `Best ${info.best}`),
       h('div', { class: 'over-stats' }, h('span', {}, `${info.rows} m`)),

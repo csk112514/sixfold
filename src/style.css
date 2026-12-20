@@ -60,6 +60,7 @@ kbd { display: inline-block; min-width: 3.2em; text-align: center; background: #
 .best strong { font-size: 1.4em; }
 .over-body { text-align: center; margin-bottom: 1em; }
 .big-score { font-size: 3.4em; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.over-daily { font-weight: 700; opacity: 0.75; letter-spacing: 0.04em; }
 .over-line { font-weight: 700; margin: 0.2em 0 0.4em; }
 .over-stats { display: flex; justify-content: center; gap: 1.4em; opacity: 0.8; font-variant-numeric: tabular-nums; }
 .overlay.settings .panel { width: min(360px, 100%); }
