@@ -15,6 +15,8 @@ export interface MenuHandlers {
   play(): void;
   daily(): void;
   retry(): void;
+  /** 결과 텍스트를 클립보드에 복사. 성공하면 true. */
+  share(): Promise<boolean>;
   resume(): void;
   toMenu(): void;
   optionsChanged(o: Options): void;
@@ -46,6 +48,8 @@ export class Menus {
   private settingsFrom: HTMLElement | null = null;
   private bestBox: HTMLElement;
   private overBody: HTMLElement;
+  private shareBtn: HTMLButtonElement;
+  private shareT = 0;
   private optionBoxes: (HTMLElement & { sync?: () => void })[] = [];
 
   constructor(parent: HTMLElement, private readonly hd: MenuHandlers, private options: Options) {
@@ -71,12 +75,20 @@ export class Menus {
           button('Settings', () => { hd.click(); this.openSettings(this.pause); }),
           button('Main Menu', () => { hd.click(); hd.toMenu(); }))));
     this.overBody = h('div', { class: 'over-body' });
+    this.shareBtn = button('Share', async () => {
+      hd.click();
+      const ok = await hd.share();
+      this.shareBtn.textContent = ok ? 'Copied' : 'Could not copy';
+      clearTimeout(this.shareT);
+      this.shareT = window.setTimeout(() => { this.shareBtn.textContent = 'Share'; }, 1500);
+    });
     this.over = h('div', { class: 'overlay over hidden' },
       h('div', { class: 'panel' },
         h('h2', {}, 'Game Over'),
         this.overBody,
         h('div', { class: 'col' },
           button('Retry', () => { hd.click(); hd.retry(); }, 'primary'),
+          this.shareBtn,
           button('Main Menu', () => { hd.click(); hd.toMenu(); }))));
     parent.append(this.start, this.pause, this.over, this.settings);
   }
@@ -149,6 +161,7 @@ export class Menus {
       h('div', { class: 'over-line' }, info.newBest ? 'New Best!' : `Best ${info.best}`),
       h('div', { class: 'over-stats' }, h('span', {}, `${info.rows} m`)),
     );
+    this.shareBtn.textContent = 'Share';
     this.over.classList.remove('hidden');
   }
 

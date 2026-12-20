@@ -5,6 +5,7 @@ import { Action, Input } from './core/input';
 import { FixedLoop } from './core/loop';
 import { storage } from './core/storage';
 import { dailyLabel, dailySeed, todayKey } from './core/daily';
+import { copyText } from './core/clipboard';
 import { FACE_INFO } from './game/faces';
 import { CubeCmd, NO_INPUT, Runner, SimEvent, SimInput } from './game/runner';
 import { GameView } from './render/scene';
@@ -61,6 +62,7 @@ class Game {
       play: () => this.play(false),
       daily: () => this.play(true),
       retry: () => this.play(this.daily),
+      share: () => copyText(this.shareText()),
       resume: () => this.resume(),
       toMenu: () => this.toMenu(),
       optionsChanged: (o) => this.applyOptions(o),
@@ -236,6 +238,13 @@ class Game {
       default:
         break;
     }
+  }
+
+  /** 공유 텍스트: 게임 이름(데일리면 날짜), 점수, 소개 페이지 링크. */
+  private shareText(): string {
+    const w = this.world;
+    const tag = this.daily ? ` · Daily ${dailyLabel(this.today().date)}` : '';
+    return `SIXFOLD${tag}\nScore ${w.score} · ${w.rows} m\n${new URL('..', location.href).href}`;
   }
 
   private onGameOver(): void {
