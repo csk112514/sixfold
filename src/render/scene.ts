@@ -206,7 +206,7 @@ export class GameView {
     this.blob.add(disc, ring, outer);
     this.scene.add(this.blob);
     // 큐브 밖일 때 캐릭터와 바닥 표시를 잇는 가는 빨간 선
-    const lineMat = new MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.85, depthWrite: false });
+    const lineMat = new MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.5, depthWrite: false });
     this.mats.push(lineMat);
     this.dropLine = new Mesh(new BoxGeometry(1, 1, 1), lineMat);
     this.dropLine.visible = false;
@@ -465,11 +465,11 @@ export class GameView {
         const k = Math.min(1, Math.max(0, (this.player.position.y - ground) / 4));
         const sc = 1 - 0.3 * k;
         this.blob.scale.set(sc, 1, sc);
-        const col = off ? 0xff2a1a : 0xffffff;
+        const col = off ? 0xff2a1a : 0x1fd6ff;
         this.blobFill.color.setHex(col);
         this.blobEdge.color.setHex(col);
-        this.blobFill.opacity = off ? 0.55 + 0.3 * Math.abs(Math.sin(this.time * 10)) : 0.28 + 0.27 * k;
-        this.blobEdge.opacity = off ? 0.95 : 0.6;
+        this.blobFill.opacity = off ? 0.3 + 0.2 * Math.abs(Math.sin(this.time * 10)) : 0.4 + 0.25 * k;
+        this.blobEdge.opacity = off ? 0.6 : 0.85;
         const top = this.player.position.y + 0.1, len = top - ground;
         this.dropLine.visible = off && w.alive && len > 0.05;
         if (this.dropLine.visible) {
