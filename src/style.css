@@ -7,6 +7,15 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: #2a0d08; color: #eef1fa;
   font-family: "Noto Sans KR", system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
 #app { position: relative; width: 100%; height: 100%; outline: none; user-select: none; }
+/* PC 넓은 화면(가로 1280 이상): Heads Down 처럼 양옆에 빈 칸(160px, 1920 이상은 300px)을 비우고 게임은 가운데 */
+.side { display: none; position: fixed; top: 0; bottom: 0; width: var(--side); background: #1c0805; }
+#sideL { left: 0; } #sideR { right: 0; }
+@media (min-width: 1280px) {
+  :root { --side: 160px; }
+  #app { position: fixed; top: 0; bottom: 0; left: var(--side); right: var(--side); width: auto; height: auto; }
+  .side { display: block; }
+}
+@media (min-width: 1920px) { :root { --side: 300px; } }
 .stage, .stage canvas { position: absolute; inset: 0; display: block; }
 .hidden { display: none !important; }
 
