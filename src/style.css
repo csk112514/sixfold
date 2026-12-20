@@ -1,6 +1,11 @@
+/* Heads Down 와 같은 글꼴 (SIL OFL 1.1, fonts/OFL-*.txt, 라틴 글자만) */
+@font-face { font-family: "Black Han Sans"; font-weight: 400; font-display: swap; src: url(./fonts/BlackHanSans-Regular.woff2) format("woff2"); }
+@font-face { font-family: "Noto Sans KR"; font-weight: 700; font-display: swap; src: url(./fonts/NotoSansKR-Bold.woff2) format("woff2"); }
+@font-face { font-family: "Noto Sans KR"; font-weight: 900; font-display: swap; src: url(./fonts/NotoSansKR-Black.woff2) format("woff2"); }
+:root { --lava: #ff8a1f; --cream: #ffe3c4; --ink: #2a0d08; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #2a0d08; color: #eef1fa;
-  font-family: system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  font-family: "Noto Sans KR", system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
 #app { position: relative; width: 100%; height: 100%; outline: none; user-select: none; }
 .stage, .stage canvas { position: absolute; inset: 0; display: block; }
 .hidden { display: none !important; }
@@ -11,22 +16,22 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2a0d08; col
   box-shadow: inset 0 0 9vmin 1vmin var(--edge, transparent); }
 .hud-edge.on { opacity: 0.6; }
 .hud-stats { position: absolute; left: 1.2em; top: 1em; text-shadow: 0 2px 6px #000a; }
-.hud-score { transform-origin: left center; font-size: 2.8em; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
+.hud-score { transform-origin: left center; font-size: 2.8em; font-family: "Black Han Sans", sans-serif; font-variant-numeric: tabular-nums; line-height: 1; }
 .hud-score.pop { animation: score-pop 0.35s ease-out; }
 @keyframes score-pop { 0% { transform: scale(1.35); color: #7ff3ff; } 100% { transform: scale(1); } }
 .hud-best { position: absolute; right: 1.2em; top: 1.2em; font-weight: 700; opacity: 0.8; text-shadow: 0 2px 6px #000a;
   font-variant-numeric: tabular-nums; }
 .hud-cube { position: absolute; right: 1em; bottom: 1em; background: #1a0a08b0; border: 1px solid #ffffff22;
   border-radius: 12px; padding: 0.6em 0.8em; }
-.hud-cross { display: grid; grid-template-columns: repeat(3, 3.4em); grid-template-rows: repeat(2, 3.4em); gap: 0.25em; }
+.hud-cross { display: grid; grid-template-columns: repeat(3, 3.8em); grid-template-rows: repeat(2, 3.8em); gap: 0.25em; }
 .hud-slot { position: relative; display: flex; align-items: center; justify-content: center; }
 .hud-slot.up { grid-column: 2; grid-row: 1; } .hud-slot.left { grid-column: 1; grid-row: 2; }
 .hud-slot.right { grid-column: 3; grid-row: 2; } .hud-slot.center { grid-column: 2; grid-row: 2; }
-.hud-tile { width: 2.5em; height: 2.5em; border-radius: 4px; opacity: 0.88; }
-.hud-tile.big { width: 3.4em; height: 3.4em; opacity: 1; box-shadow: 0 0 0 2px #fff, 0 0 12px #fff8; }
+.hud-tile { width: 2.8em; height: 2.8em; border-radius: 4px; opacity: 0.88; }
+.hud-tile.big { width: 3.8em; height: 3.8em; opacity: 1; box-shadow: 0 0 0 2px #fff, 0 0 12px #fff8; }
 .hud-key { position: absolute; bottom: -0.35em; font-size: 0.7em; background: #000a; padding: 0 0.3em; border-radius: 3px; }
-.hud-effect { position: absolute; left: 50%; bottom: 1.6em; transform: translateX(-50%); font-weight: 900;
-  font-size: 1.5em; letter-spacing: 0.06em; opacity: 0; transition: opacity 0.15s; text-shadow: 0 2px 8px #000; }
+.hud-effect { position: absolute; left: 50%; bottom: 1.6em; transform: translateX(-50%); font-family: "Black Han Sans", sans-serif;
+  font-size: 2em; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0; transition: opacity 0.15s; text-shadow: 0 2px 8px #000; }
 .hud-effect.on { opacity: 1; }
 .hud-toast { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); font-size: 2.2em; font-weight: 900;
   opacity: 0; transition: opacity 0.2s; text-shadow: 0 3px 10px #000c; white-space: nowrap; }
@@ -35,33 +40,64 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2a0d08; col
 /* Overlays */
 .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   background: #12040288; overflow: auto; padding: 1em; }
-.panel { background: #1c0f0cf0; border: 1px solid #ffffff1f; border-radius: 16px; padding: 1.6em 2em;
-  width: min(560px, 100%); box-shadow: 0 20px 60px #0008; }
-.overlay.start { background: #12040255; }
-.start-box { display: flex; flex-direction: column; align-items: center; gap: 1.2em; }
-.start-box .btn { flex: 0 0 auto; min-width: 11em; font-size: 1.15em; }
+.panel { background: linear-gradient(160deg, #4a1a0e, #1e0906); border: 2px solid #ffffff22; border-radius: 22px;
+  padding: clamp(28px, 5vw, 40px) clamp(22px, 5vw, 40px); width: min(420px, 100%); box-shadow: 0 20px 60px #000b; text-align: center; }
+.panel .col { align-items: center; }
+.panel .col .btn { width: min(260px, 100%); flex: none; }
+/* 타이틀: 로고는 위, 메뉴는 아래로 내려서 가운데 큐브가 보이게 */
+.overlay.start { background: linear-gradient(180deg, #12040299 0%, #12040200 30%, #12040200 55%, #120402aa 100%);
+  align-items: stretch; padding: max(8vh, 1.5em) 1.5em max(6vh, 1.5em); }
+.start-box { display: flex; flex-direction: column; align-items: center; justify-content: space-between; width: 100%; gap: 1em; }
+.start-menu { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+.start-box .btn { flex: 0 0 auto; width: min(260px, 100%); }
 .start-box .best { gap: 0.5em; margin: 0; opacity: 0.85; }
-h1 { margin: 0; font-size: clamp(36px, 7vw, 64px); letter-spacing: 0.12em; font-weight: 900;
-  color: #fff; }
+h1 { margin: 0; font: 400 clamp(48px, 10vw, 88px)/1 "Black Han Sans", sans-serif; letter-spacing: 0.04em;
+  color: #fff; text-shadow: 0 4px 0 var(--lava), 0 10px 30px #000a; }
+h2 { font: 400 30px/1.1 "Black Han Sans", sans-serif; color: #fff; letter-spacing: 0.02em; }
 h2 { margin: 0 0 0.6em; } h3 { margin: 0.8em 0 0.3em; font-size: 1em; opacity: 0.8; }
 .sub { opacity: 0.8; margin: 0.3em 0 1.2em; }
 .row { display: flex; gap: 0.5em; margin: 0.5em 0; align-items: stretch; }
 .col { display: flex; flex-direction: column; gap: 0.5em; }
-.btn { font: inherit; font-weight: 700; color: #fff; background: #1b2230ee; border: 1px solid #ffffff30;
-  border-radius: 10px; padding: 0.7em 1.1em; cursor: pointer; flex: 1; }
-.btn:hover { background: #2a3445; } .btn.primary { background: #2bb8d9; color: #08141a; border-color: transparent; }
-.btn.primary:hover { background: #4cc8e4; } .btn.small { flex: 0 0 auto; }
+/* 버튼: Heads Down 처럼 꽉 찬 색. 주 버튼은 용암 주황, 나머지는 크림 */
+.btn { font: 700 16px "Noto Sans KR", sans-serif; letter-spacing: 0.02em; color: var(--ink); background: var(--cream);
+  border: 0; border-radius: 14px; min-height: 54px; padding: 0 20px; cursor: pointer; flex: 1;
+  transition: filter 0.12s, transform 0.08s; }
+.btn:hover { filter: brightness(1.08); } .btn:active { transform: translateY(2px); filter: brightness(0.92); }
+.btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.btn.primary { background: var(--lava); color: var(--ink); box-shadow: 0 4px 0 #b3520a; }
+.btn.small { flex: 0 0 auto; }
 .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25em 1em; margin: 1em 0; font-size: 0.9em; opacity: 0.9; }
 kbd { display: inline-block; min-width: 3.2em; text-align: center; background: #140806; border: 1px solid #ffffff33;
   border-bottom-width: 3px; border-radius: 6px; padding: 0.05em 0.4em; font-family: inherit; font-weight: 700; }
 .options { display: flex; flex-wrap: wrap; gap: 0.5em 1.2em; font-size: 0.9em; margin: 0.8em 0; }
 .options label { display: flex; align-items: center; gap: 0.3em; }
-.best { display: flex; justify-content: space-between; align-items: baseline; margin: 0.6em 0 0; font-variant-numeric: tabular-nums; }
+.best { display: flex; justify-content: center; gap: 0.5em; align-items: baseline; margin: 0.6em 0 0; font-variant-numeric: tabular-nums; }
 .best strong { font-size: 1.4em; }
 .over-body { text-align: center; margin-bottom: 1em; }
-.big-score { font-size: 3.4em; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.over-daily { font-weight: 700; opacity: 0.75; letter-spacing: 0.04em; }
-.over-line { font-weight: 700; margin: 0.2em 0 0.4em; }
+.big-score { font: 400 4.2em/1.05 "Black Han Sans", sans-serif; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.over-daily { font-weight: 700; opacity: 0.75; letter-spacing: 0.12em; text-transform: uppercase; font-size: 0.85em; }
+.over-line { font-weight: 700; margin: 0.2em 0 0.4em; letter-spacing: 0.12em; text-transform: uppercase; font-size: 0.85em; opacity: 0.8; }
+.over-line.new { color: #ffd23f; opacity: 1; }
 .over-stats { display: flex; justify-content: center; gap: 1.4em; opacity: 0.8; font-variant-numeric: tabular-nums; }
 .overlay.settings .panel { width: min(360px, 100%); }
-.overlay.settings .options { flex-direction: column; gap: 0.8em; margin: 0 0 1.2em; font-size: 1em; }
+.overlay.settings { background: #120402cc; }
+.overlay.settings .options { flex-direction: column; gap: 14px; margin: 0.4em 0 1.6em; font-size: 1em; font-weight: 700; }
+.overlay.settings .options label { justify-content: space-between; gap: 1em; }
+/* 체크박스 → 스위치, 슬라이더 → 게임 색 */
+.options input[type=checkbox] { appearance: none; -webkit-appearance: none; margin: 0; flex: none; width: 48px; height: 28px;
+  border-radius: 14px; background: #ffffff26; position: relative; cursor: pointer; transition: background 0.15s; order: 2; }
+.options input[type=checkbox]::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px;
+  border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.options input[type=checkbox]:checked { background: var(--lava); }
+.options input[type=checkbox]:checked::after { transform: translateX(20px); }
+.options input[type=range] { appearance: none; -webkit-appearance: none; width: 150px; height: 8px; border-radius: 4px;
+  background: linear-gradient(90deg, var(--lava) var(--fill, 50%), #ffffff26 var(--fill, 50%)); cursor: pointer; }
+.options input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 0; }
+.options input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 0; }
+/* 가로 화면: 메뉴를 한 줄로 바닥에 깔아 큐브를 가리지 않게 */
+@media (min-aspect-ratio: 1/1) {
+  .overlay.start { padding-bottom: max(4vh, 1em); }
+  .start-menu { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+  .start-box .btn { width: 200px; }
+  .start-menu .best { flex-basis: 100%; }
+}

@@ -122,7 +122,8 @@ export class Hud {
     }
 
     const kind = w.topKind;
-    const eff = w.alive && !w.cube.busy ? FACE_INFO[kind].label : '';
+    // 일반 면은 표시하지 않고, 특수 효과가 있을 때만 이름을 띄운다.
+    const eff = w.alive && !w.cube.busy && kind !== 'normal' ? FACE_INFO[kind].label : '';
     if (eff !== this.last.effect) {
       this.last.effect = eff;
       this.effect.textContent = eff;

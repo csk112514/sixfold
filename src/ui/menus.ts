@@ -49,6 +49,7 @@ export class Menus {
   private bestBox: HTMLElement;
   private overBody: HTMLElement;
   private shareBtn: HTMLButtonElement;
+  private retryBtn: HTMLButtonElement;
   private shareT = 0;
   private optionBoxes: (HTMLElement & { sync?: () => void })[] = [];
 
@@ -57,10 +58,11 @@ export class Menus {
     this.start = h('div', { class: 'overlay start' },
       h('div', { class: 'start-box' },
         h('h1', {}, 'SIXFOLD'),
-        button('Play', () => { hd.click(); hd.play(); }, 'primary'),
-        button('Daily', () => { hd.click(); hd.daily(); }),
-        button('Settings', () => { hd.click(); this.openSettings(this.start); }),
-        this.bestBox));
+        h('div', { class: 'start-menu' },
+          button('Play', () => { hd.click(); hd.play(); }, 'primary'),
+          button('Daily', () => { hd.click(); hd.daily(); }),
+          button('Settings', () => { hd.click(); this.openSettings(this.start); }),
+          this.bestBox)));
     this.settings = h('div', { class: 'overlay settings hidden' },
       h('div', { class: 'panel' },
         h('h2', {}, 'Settings'),
@@ -73,7 +75,7 @@ export class Menus {
           button('Resume', () => { hd.click(); hd.resume(); }, 'primary'),
           button('Restart', () => { hd.click(); hd.retry(); }),
           button('Settings', () => { hd.click(); this.openSettings(this.pause); }),
-          button('Main Menu', () => { hd.click(); hd.toMenu(); }))));
+          button('Menu', () => { hd.click(); hd.toMenu(); }))));
     this.overBody = h('div', { class: 'over-body' });
     this.shareBtn = button('Share', async () => {
       hd.click();
@@ -82,14 +84,15 @@ export class Menus {
       clearTimeout(this.shareT);
       this.shareT = window.setTimeout(() => { this.shareBtn.textContent = 'Share'; }, 1500);
     });
+    this.retryBtn = button('Retry', () => { hd.click(); hd.retry(); }, 'primary');
     this.over = h('div', { class: 'overlay over hidden' },
       h('div', { class: 'panel' },
         h('h2', {}, 'Game Over'),
         this.overBody,
         h('div', { class: 'col' },
-          button('Retry', () => { hd.click(); hd.retry(); }, 'primary'),
+          this.retryBtn,
           this.shareBtn,
-          button('Main Menu', () => { hd.click(); hd.toMenu(); }))));
+          button('Menu', () => { hd.click(); hd.toMenu(); }))));
     parent.append(this.start, this.pause, this.over, this.settings);
   }
 
@@ -116,10 +119,12 @@ export class Menus {
     const shake = h('input', { type: 'checkbox' }) as HTMLInputElement;
     const low = h('input', { type: 'checkbox' }) as HTMLInputElement;
     const vol = h('input', { type: 'range', min: '0', max: '1', step: '0.05' }) as HTMLInputElement;
+    const fill = () => vol.style.setProperty('--fill', `${Number(vol.value) * 100}%`);
     const sync = () => {
       shake.checked = this.options.shake;
       low.checked = this.options.lowQuality;
       vol.value = String(this.options.volume);
+      fill();
     };
     const changed = () => {
       this.options = { shake: shake.checked, lowQuality: low.checked, volume: Number(vol.value) };
@@ -130,9 +135,9 @@ export class Menus {
     low.addEventListener('change', changed);
     vol.addEventListener('input', changed);
     const box = h('div', { class: 'options' },
-      h('label', {}, shake, ' Camera shake'),
-      h('label', {}, low, ' Low quality'),
-      h('label', {}, 'Volume ', vol)) as HTMLElement & { sync?: () => void };
+      h('label', {}, shake, 'Camera shake'),
+      h('label', {}, low, 'Low quality'),
+      h('label', {}, 'Volume', vol)) as HTMLElement & { sync?: () => void };
     box.sync = sync;
     sync();
     this.optionBoxes.push(box);
@@ -158,10 +163,13 @@ export class Menus {
     this.overBody.replaceChildren(
       ...(info.daily ? [h('div', { class: 'over-daily' }, `Daily · ${info.daily}`)] : []),
       h('div', { class: 'big-score' }, String(info.score)),
-      h('div', { class: 'over-line' }, info.newBest ? 'New Best!' : `Best ${info.best}`),
-      h('div', { class: 'over-stats' }, h('span', {}, `${info.rows} m`)),
+      h('div', { class: `over-line${info.newBest ? ' new' : ''}` }, info.newBest ? 'New Best' : `Best ${info.best}`),
+      h('div', { class: 'over-stats' }, h('span', {}, `${info.rows} m`), h('span', {}, `◆ ${info.gems}`)),
     );
     this.shareBtn.textContent = 'Share';
+    // 신기록이면 공유를 눈에 띄게 (자랑하고 싶은 순간)
+    this.shareBtn.classList.toggle('primary', info.newBest);
+    this.retryBtn.classList.toggle('primary', !info.newBest);
     this.over.classList.remove('hidden');
   }
 
