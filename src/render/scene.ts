@@ -8,7 +8,7 @@ import {
 } from 'three';
 import { CAMERA, CUBE, HAZARDS, RENDER, TRACK } from '../config';
 import type { Runner } from '../game/runner';
-import { laneX, rowZ } from '../game/track';
+import { CENTER_LANE, laneX, rowZ } from '../game/track';
 import { Effects } from './effects';
 import { FACE_INFO, type FaceKind } from '../game/faces';
 import { applyAtlasUVs, makeFaceAtlas } from './textures';
@@ -98,6 +98,8 @@ export class GameView {
   private readonly blob: Group;
   private readonly playerMat: MeshLambertMaterial;
   private readonly blobFill: MeshBasicMaterial;
+  private readonly blobEdge: MeshBasicMaterial;
+  private readonly dropLine: Mesh;
   private readonly streakMat: MeshBasicMaterial;
   private readonly streaks: Mesh[] = [];
   private readonly streakSeed: { off: number; side: number; up: number }[] = [];
@@ -191,7 +193,7 @@ export class GameView {
     // 발밑 위치 표시: 반투명 원 + 테두리. 공중에 떠 있어도 큐브 윗면에 계속 보인다.
     // 어떤 면 색 위에서도 보이게: 흰 원 + 흰 테두리 + 바깥 어두운 테두리
     const fill = this.blobFill = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-    const edge = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+    const edge = this.blobEdge = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
     const dark = new MeshBasicMaterial({ color: 0x14080a, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
     this.mats.push(fill, edge, dark);
     this.blob = new Group();
@@ -203,6 +205,12 @@ export class GameView {
     ring.renderOrder = outer.renderOrder = 2;
     this.blob.add(disc, ring, outer);
     this.scene.add(this.blob);
+    // 큐브 밖일 때 캐릭터와 바닥 표시를 잇는 가는 빨간 선
+    const lineMat = new MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.85, depthWrite: false });
+    this.mats.push(lineMat);
+    this.dropLine = new Mesh(new BoxGeometry(1, 1, 1), lineMat);
+    this.dropLine.visible = false;
+    this.scene.add(this.dropLine);
 
     // 면 효과 이펙트용 가는 선 (바람 줄기, 속도 잔상, 벨트 흐름)
     this.streakMat = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false });
@@ -335,6 +343,15 @@ export class GameView {
     this.tiles.instanceMatrix.needsUpdate = true;
   }
 
+  /** 큐브 밖 바닥 높이: 남아 있는 길 돌 위면 돌 윗면, 아니면 용암. */
+  private floorAt(w: Runner, x: number, z: number): number {
+    const row = Math.round(-z / S);
+    const lane = Math.round(x / S) + CENTER_LANE;
+    if (row < Math.ceil(w.collapse) || !w.track.isSolid(row, lane)) return RENDER.lavaY;
+    const sink = Math.max(0, w.collapse - row) * 3.2;
+    return -sink;
+  }
+
   /** 지금 밟고 있는 면의 효과를 캐릭터에 보여준다. */
   private updateAura(w: Runner, dt: number): void {
     const r = w.rider;
@@ -437,18 +454,30 @@ export class GameView {
       this.player.rotation.y = r.facing;
       this.player.visible = !(w.cause && w.cause !== 'fell' && w.cause !== 'cube' && !w.alive) || Math.floor(this.time * 12) % 2 === 0;
       if (r.attached) {
-        const s = c.surfaceAt(this.player.position.x, this.player.position.z, this.ipos, this.iquat);
-        this.blob.visible = s !== null && w.alive;
-        if (s !== null) {
-          this.blob.position.set(this.player.position.x, s + 0.03, this.player.position.z);
-          // 높이 뜰수록 작고 진하게: 언제 내려앉는지 보인다
-          const k = Math.min(1, Math.max(0, (this.player.position.y - s) / 4));
-          const sc = 1 - 0.3 * k;
-          this.blob.scale.set(sc, 1, sc);
-          this.blobFill.opacity = 0.28 + 0.27 * k;
+        const px = this.player.position.x, pz = this.player.position.z;
+        const s = c.surfaceAt(px, pz, this.ipos, this.iquat);
+        // 큐브 위가 아니면 떨어질 바닥(길 돌이나 용암)에 빨갛게 표시해서 경고한다.
+        const off = s === null;
+        const ground = off ? this.floorAt(w, px, pz) : s;
+        this.blob.visible = w.alive;
+        this.blob.position.set(px, ground + 0.03, pz);
+        // 높이 뜰수록 작고 진하게: 언제 내려앉는지 보인다
+        const k = Math.min(1, Math.max(0, (this.player.position.y - ground) / 4));
+        const sc = 1 - 0.3 * k;
+        this.blob.scale.set(sc, 1, sc);
+        const col = off ? 0xff2a1a : 0xffffff;
+        this.blobFill.color.setHex(col);
+        this.blobEdge.color.setHex(col);
+        this.blobFill.opacity = off ? 0.55 + 0.3 * Math.abs(Math.sin(this.time * 10)) : 0.28 + 0.27 * k;
+        this.blobEdge.opacity = off ? 0.95 : 0.6;
+        const top = this.player.position.y + 0.1, len = top - ground;
+        this.dropLine.visible = off && w.alive && len > 0.05;
+        if (this.dropLine.visible) {
+          this.dropLine.position.set(px, ground + len / 2, pz);
+          this.dropLine.scale.set(0.035, len, 0.035);
         }
         // 표면이 기울어진 동안(구르는 중)에도 수평으로 둔다.
-      } else this.blob.visible = false;
+      } else { this.blob.visible = false; this.dropLine.visible = false; }
       this.updateAura(w, dt);
 
       // 불덩이
