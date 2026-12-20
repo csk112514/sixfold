@@ -3,7 +3,7 @@
 
 const BPM = 128;
 const STEP = 60 / BPM / 4; // 16분음표
-const LOOKAHEAD = 0.15;
+const LOOP_STEPS = 16 * 16; // 16마디
 
 // 마디별 코드: [베이스 MIDI, 아르페지오 음들]
 const CHORDS: [number, number[]][] = [
@@ -35,37 +35,56 @@ const ARP = [0, 1, 2, 1];
 const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
 export class Music {
-  private out: GainNode;
-  private timer = 0;
-  private step = 0;
-  private next = 0;
+  // 실시간 예약은 렌더링이 바쁘면 박자가 밀려서, 루프 한 바퀴를 미리 버퍼로 렌더해 반복 재생한다.
+  private out: AudioNode;
+  private buffer: AudioBuffer | null = null;
+  private rendering = false;
+  private src: AudioBufferSourceNode | null = null;
   playing = false;
 
-  constructor(private ctx: AudioContext, dest: AudioNode, private noise: AudioBuffer) {
-    this.out = ctx.createGain();
-    this.out.gain.value = 0.3;
-    this.out.connect(dest);
+  constructor(private ctx: BaseAudioContext, dest: AudioNode, private noise: AudioBuffer) {
+    this.out = dest;
   }
 
   start(): void {
     if (this.playing) return;
     this.playing = true;
-    this.step = 0;
-    this.next = this.ctx.currentTime + 0.1;
-    this.timer = window.setInterval(() => this.schedule(), 25);
+    if (this.buffer) this.play();
+    else if (!this.rendering) void this.render();
   }
 
   stop(): void {
     this.playing = false;
-    window.clearInterval(this.timer);
+    this.src?.stop();
+    this.src = null;
   }
 
-  private schedule(): void {
-    while (this.next < this.ctx.currentTime + LOOKAHEAD) {
-      this.playStep(this.step, this.next);
-      this.next += STEP;
-      this.step = (this.step + 1) % (16 * 16);
+  private play(): void {
+    if (!this.buffer || this.src) return;
+    const s = this.ctx.createBufferSource();
+    s.buffer = this.buffer;
+    s.loop = true;
+    s.connect(this.out);
+    s.start();
+    this.src = s;
+  }
+
+  private async render(): Promise<void> {
+    this.rendering = true;
+    try {
+      const sr = this.ctx.sampleRate;
+      const off = new OfflineAudioContext(2, Math.round(sr * LOOP_STEPS * STEP), sr);
+      const g = off.createGain();
+      g.gain.value = 0.3;
+      g.connect(off.destination);
+      const m = new Music(off, g, this.noise);
+      for (let s = 0; s < LOOP_STEPS; s++) m.playStep(s, s * STEP);
+      this.buffer = await off.startRendering();
+      if (this.playing) this.play();
+    } catch {
+      this.playing = false;
     }
+    this.rendering = false;
   }
 
   /** s번째 16분음표를 t초에 예약 (오프라인 렌더에도 쓴다). */
