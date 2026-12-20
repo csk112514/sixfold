@@ -1,5 +1,8 @@
 // Tiny synthesized sound effects with Web Audio. Context is created/resumed on first user input.
 import { Music } from './music';
+/** 출력 음량 보정 배율 (볼륨 설정과 별개로 곱해짐). */
+const LOUDNESS_TRIM = 3.4;
+
 export type Sfx = 'thud' | 'yaw' | 'jump' | 'bigJump' | 'land' | 'boost' | 'gem' | 'death' | 'checkpoint' | 'clear' | 'blocked' | 'click';
 
 export class Audio {
@@ -22,7 +25,19 @@ export class Audio {
         this.ctx = new Ctor();
         this.master = this.ctx.createGain();
         this.master.gain.value = this.volume;
-        this.master.connect(this.ctx.destination);
+        // 게임끼리 음량 맞춤: 다른 oddlemma 게임과 비슷한 크기(약 -20 LUFS)가 되도록 키우고,
+        // 효과음이 겹쳐 튀는 순간은 리미터로 눌러 찢어지지 않게 한다.
+        const trim = this.ctx.createGain();
+        trim.gain.value = LOUDNESS_TRIM;
+        const limiter = this.ctx.createDynamicsCompressor();
+        limiter.threshold.value = -6;
+        limiter.knee.value = 0;
+        limiter.ratio.value = 20;
+        limiter.attack.value = 0.002;
+        limiter.release.value = 0.15;
+        this.master.connect(trim);
+        trim.connect(limiter);
+        limiter.connect(this.ctx.destination);
         const len = Math.floor(this.ctx.sampleRate * 0.4);
         this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
         const d = this.noise.getChannelData(0);
