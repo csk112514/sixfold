@@ -61,6 +61,7 @@ class Game {
     this.input.onAnyKey = () => this.audio.unlock();
     this.input.onAction = (a) => {
       if (a === 'pause') {
+        if (this.menus.backFromSettings()) return;
         if (this.state === 'playing') this.pause();
         else if (this.state === 'paused') this.resume();
       } else if (a === 'restart' && this.state === 'over') this.play();

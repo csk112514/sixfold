@@ -39,6 +39,9 @@ export class Menus {
   private start: HTMLElement;
   private pause: HTMLElement;
   private over: HTMLElement;
+  private settings: HTMLElement;
+  /** 설정 화면을 닫으면 돌아갈 화면. */
+  private settingsFrom: HTMLElement | null = null;
   private bestBox: HTMLElement;
   private overBody: HTMLElement;
   private optionBoxes: (HTMLElement & { sync?: () => void })[] = [];
@@ -46,22 +49,24 @@ export class Menus {
   constructor(parent: HTMLElement, private readonly hd: MenuHandlers, private options: Options) {
     this.bestBox = h('div', { class: 'best' });
     this.start = h('div', { class: 'overlay start' },
-      h('div', { class: 'panel' },
+      h('div', { class: 'start-box' },
         h('h1', {}, 'SIXFOLD'),
-        h('p', { class: 'sub' }, 'The floor is lava. Live on the cube.'),
-        h('div', { class: 'row' }, button('Play', () => { hd.click(); hd.play(); }, 'primary')),
-        this.bestBox,
-        this.controlsHelp(),
-        this.optionsBox()));
+        button('Play', () => { hd.click(); hd.play(); }, 'primary'),
+        button('Settings', () => { hd.click(); this.openSettings(this.start); }),
+        this.bestBox));
+    this.settings = h('div', { class: 'overlay settings hidden' },
+      h('div', { class: 'panel' },
+        h('h2', {}, 'Settings'),
+        this.optionsBox(),
+        h('div', { class: 'col' }, button('Back', () => { hd.click(); this.closeSettings(); }, 'primary'))));
     this.pause = h('div', { class: 'overlay pause hidden' },
       h('div', { class: 'panel' },
         h('h2', {}, 'Paused'),
         h('div', { class: 'col' },
           button('Resume', () => { hd.click(); hd.resume(); }, 'primary'),
           button('Restart', () => { hd.click(); hd.play(); }),
-          button('Main Menu', () => { hd.click(); hd.toMenu(); })),
-        this.optionsBox(),
-        this.controlsHelp()));
+          button('Settings', () => { hd.click(); this.openSettings(this.pause); }),
+          button('Main Menu', () => { hd.click(); hd.toMenu(); }))));
     this.overBody = h('div', { class: 'over-body' });
     this.over = h('div', { class: 'overlay over hidden' },
       h('div', { class: 'panel' },
@@ -70,15 +75,26 @@ export class Menus {
         h('div', { class: 'col' },
           button('Retry', () => { hd.click(); hd.play(); }, 'primary'),
           button('Main Menu', () => { hd.click(); hd.toMenu(); }))));
-    parent.append(this.start, this.pause, this.over);
+    parent.append(this.start, this.pause, this.over, this.settings);
   }
 
-  private controlsHelp(): HTMLElement {
-    const rows: [string, string][] = [
-      ['WASD', 'Move'], ['← →', 'Roll sideways'],
-      ['↑', 'Roll forward'], ['Q / E', 'Turn cube'], ['Esc', 'Pause'],
-    ];
-    return h('div', { class: 'controls' }, ...rows.map(([k, v]) => h('div', {}, h('kbd', {}, k), ' ', v)));
+  private openSettings(from: HTMLElement): void {
+    this.settingsFrom = from;
+    from.classList.add('hidden');
+    this.settings.classList.remove('hidden');
+  }
+
+  private closeSettings(): void {
+    this.settings.classList.add('hidden');
+    this.settingsFrom?.classList.remove('hidden');
+    this.settingsFrom = null;
+  }
+
+  /** 설정 화면이 열려 있으면 닫고 true. */
+  backFromSettings(): boolean {
+    if (this.settings.classList.contains('hidden')) return false;
+    this.closeSettings();
+    return true;
   }
 
   private optionsBox(): HTMLElement {
@@ -112,12 +128,14 @@ export class Menus {
     this.bestBox.replaceChildren();
     if (rec.best > 0) this.bestBox.append(h('span', {}, 'Best'), h('strong', {}, String(rec.best)));
     this.start.classList.remove('hidden');
+    this.settings.classList.add('hidden');
     this.pause.classList.add('hidden');
     this.over.classList.add('hidden');
   }
 
   showPause(on: boolean): void {
     this.pause.classList.toggle('hidden', !on);
+    if (!on) this.settings.classList.add('hidden');
   }
 
   showOver(info: { score: number; rows: number; gems: number; best: number; newBest: boolean }): void {
@@ -131,6 +149,7 @@ export class Menus {
 
   hideAll(): void {
     this.start.classList.add('hidden');
+    this.settings.classList.add('hidden');
     this.pause.classList.add('hidden');
     this.over.classList.add('hidden');
   }

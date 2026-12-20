@@ -33,13 +33,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2a0d08; col
 
 /* Overlays */
 .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  background: radial-gradient(ellipse at center, #1a070466, #12040299); overflow: auto; padding: 1em; }
+  background: #12040288; overflow: auto; padding: 1em; }
 .panel { background: #1c0f0cf0; border: 1px solid #ffffff1f; border-radius: 16px; padding: 1.6em 2em;
   width: min(560px, 100%); box-shadow: 0 20px 60px #0008; }
-.overlay.start .panel { width: min(640px, 100%); }
+.overlay.start { background: #12040255; }
+.start-box { display: flex; flex-direction: column; align-items: center; gap: 1.2em; }
+.start-box .btn { flex: 0 0 auto; min-width: 11em; font-size: 1.15em; }
+.start-box .best { gap: 0.5em; margin: 0; opacity: 0.85; }
 h1 { margin: 0; font-size: clamp(36px, 7vw, 64px); letter-spacing: 0.12em; font-weight: 900;
-  background: linear-gradient(90deg, #ffd23f, #ff8a1f, #ff4a1f, #8fe3ff, #b9a4ff); -webkit-background-clip: text;
-  background-clip: text; color: transparent; }
+  color: #fff; }
 h2 { margin: 0 0 0.6em; } h3 { margin: 0.8em 0 0.3em; font-size: 1em; opacity: 0.8; }
 .sub { opacity: 0.8; margin: 0.3em 0 1.2em; }
 .row { display: flex; gap: 0.5em; margin: 0.5em 0; align-items: stretch; }
@@ -60,3 +62,5 @@ kbd { display: inline-block; min-width: 3.2em; text-align: center; background: #
 .over-line { font-weight: 700; margin: 0.2em 0 0.4em; }
 .over-stats { display: flex; justify-content: center; gap: 1.4em; opacity: 0.8; font-variant-numeric: tabular-nums; }
 .over-stats span:last-child { color: #7ff3ff; }
+.overlay.settings .panel { width: min(360px, 100%); }
+.overlay.settings .options { flex-direction: column; gap: 0.8em; margin: 0 0 1.2em; font-size: 1em; }
