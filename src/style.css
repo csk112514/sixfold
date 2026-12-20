@@ -46,9 +46,10 @@ h2 { margin: 0 0 0.6em; } h3 { margin: 0.8em 0 0.3em; font-size: 1em; opacity: 0
 .sub { opacity: 0.8; margin: 0.3em 0 1.2em; }
 .row { display: flex; gap: 0.5em; margin: 0.5em 0; align-items: stretch; }
 .col { display: flex; flex-direction: column; gap: 0.5em; }
-.btn { font: inherit; font-weight: 700; color: #111; background: #fff; border: 1px solid transparent;
+.btn { font: inherit; font-weight: 700; color: #fff; background: #1b2230ee; border: 1px solid #ffffff30;
   border-radius: 10px; padding: 0.7em 1.1em; cursor: pointer; flex: 1; }
-.btn:hover, .btn.primary:hover { background: #e6e6e6; } .btn.primary { background: #fff; color: #111; } .btn.small { flex: 0 0 auto; }
+.btn:hover { background: #2a3445; } .btn.primary { background: #2bb8d9; color: #08141a; border-color: transparent; }
+.btn.primary:hover { background: #4cc8e4; } .btn.small { flex: 0 0 auto; }
 .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25em 1em; margin: 1em 0; font-size: 0.9em; opacity: 0.9; }
 kbd { display: inline-block; min-width: 3.2em; text-align: center; background: #140806; border: 1px solid #ffffff33;
   border-bottom-width: 3px; border-radius: 6px; padding: 0.05em 0.4em; font-family: inherit; font-weight: 700; }
