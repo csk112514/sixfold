@@ -36,17 +36,13 @@ export function botInput(w: Runner): SimInput {
     if (ready && flameOk) cube = cmd;
   }
 
-  // 불덩이를 피해 목표 근처에서 가장 안전한 곳
+  // 목표 근처 (예전 불덩이 회피 자리)
   let best = { u: tu, v: tv, s: -Infinity };
   for (let iu = -4; iu <= 4; iu++)
     for (let iv = -4; iv <= 4; iv++) {
       const u = tu + (iu / 4) * 1.2, v = tv + (iv / 4) * 1.2;
       if (!c.busy && (Math.abs(u) > HALF - 0.4 || Math.abs(v) > HALF - 0.4)) continue;
       let s = -0.6 * Math.hypot(u - tu, v - tv);
-      for (const f of w.fireballs) {
-        const dd = Math.hypot(u - f.u, v - f.v);
-        if (dd < HAZARDS.fireballRadius + PLAYER.radius + 0.35) s -= 10 - dd;
-      }
       if (s > best.s) best = { u, v, s };
     }
 

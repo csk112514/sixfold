@@ -136,6 +136,19 @@ describe('runner', () => {
     expect(minDx).toBeGreaterThanOrEqual(half + 0.2);
     expect(w.cause).toBe('fell');
   });
+  it('gems float in the air: collected mid-jump, and they add to the score', () => {
+    const w = new Runner(1);
+    (w as unknown as { gemTimer: number }).gemTimer = 1e9; // 저절로 생기는 보석은 끈다
+    w.gems.push({ u: 1, v: 0, h: 2.6, life: 99, age: 0 }, { u: -1, v: 0, h: 9, life: 99, age: 0 });
+    w.rider.u = 1; w.rider.v = 0;
+    const s0 = w.score;
+    steps(w, 60);
+    expect(w.gemCount).toBe(1);
+    expect(w.score).toBeGreaterThan(s0);
+    w.rider.u = -1; w.rider.vu = 0;
+    steps(w, 90); // 너무 높은 보석은 점프로 닿지 않는다
+    expect(w.gemCount).toBe(1);
+  });
 });
 
 function findStateWithTop(kind: Parameters<typeof faceIndexOfKind>[0]): number {

@@ -81,14 +81,6 @@ export const FACES = {
 };
 
 export const HAZARDS = {
-  /** 불덩이: 표시 후 떨어지기까지 시간 (시작 → 최소), 맞는 반경. */
-  fireballDelayStart: 1.25,
-  fireballDelayMin: 0.8,
-  fireballRadius: 0.62,
-  /** 불덩이 사이 간격 (시작 → 최소). 0번 줄부터 이 줄까지는 안 나옴. */
-  fireballFromRow: 8,
-  fireballGapStart: 3.0,
-  fireballGapMin: 1.1,
   /** 불길: 경고 시간, 속도, 높이. */
   flameFromRow: 22,
   flameWarn: 0.85,
@@ -96,10 +88,14 @@ export const HAZARDS = {
   flameHeight: 0.3,
   flameGapStart: 7,
   flameGapMin: 3.2,
-  /** 보석: 나오는 간격과 사라지기까지 시간. */
+  /** 보석: 나오는 간격과 사라지기까지 시간. 공중에 떠 있어서 점프 중에 지나가야 먹는다. */
   gemGap: 2.8,
-  gemLife: 4.5,
-  gemRadius: 0.45,
+  gemLife: 6,
+  gemRadius: 0.5,
+  /** 윗면 위 높이 범위 (보통 점프 꼭대기 4). 몸 가운데가 위아래로 이만큼 안이면 먹힌다. */
+  gemHeightMin: 1.8,
+  gemHeightMax: 3.3,
+  gemReachY: 0.7,
 };
 
 export const SCORE = {

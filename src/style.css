@@ -11,8 +11,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2a0d08; col
   box-shadow: inset 0 0 9vmin 1vmin var(--edge, transparent); }
 .hud-edge.on { opacity: 0.6; }
 .hud-stats { position: absolute; left: 1.2em; top: 1em; text-shadow: 0 2px 6px #000a; }
-.hud-score { font-size: 2.8em; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
-.hud-gems { color: #7ff3ff; font-weight: 700; font-size: 1.2em; margin-top: 0.2em; }
+.hud-score { transform-origin: left center; font-size: 2.8em; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
+.hud-score.pop { animation: score-pop 0.35s ease-out; }
+@keyframes score-pop { 0% { transform: scale(1.35); color: #7ff3ff; } 100% { transform: scale(1); } }
 .hud-best { position: absolute; right: 1.2em; top: 1.2em; font-weight: 700; opacity: 0.8; text-shadow: 0 2px 6px #000a;
   font-variant-numeric: tabular-nums; }
 .hud-cube { position: absolute; right: 1em; bottom: 1em; background: #1a0a08b0; border: 1px solid #ffffff22;
@@ -61,6 +62,5 @@ kbd { display: inline-block; min-width: 3.2em; text-align: center; background: #
 .big-score { font-size: 3.4em; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .over-line { font-weight: 700; margin: 0.2em 0 0.4em; }
 .over-stats { display: flex; justify-content: center; gap: 1.4em; opacity: 0.8; font-variant-numeric: tabular-nums; }
-.over-stats span:last-child { color: #7ff3ff; }
 .overlay.settings .panel { width: min(360px, 100%); }
 .overlay.settings .options { flex-direction: column; gap: 0.8em; margin: 0 0 1.2em; font-size: 1em; }

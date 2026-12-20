@@ -23,23 +23,22 @@ export interface SimInput {
 
 export const NO_INPUT: SimInput = { moveX: 0, moveZ: 0, jumpPressed: false, cube: null };
 
-export type DeathCause = 'fell' | 'cube' | 'fireball' | 'flame';
+export type DeathCause = 'fell' | 'cube' | 'flame';
 
 export type SimEvent =
   | { type: 'roll'; dir: RollDir }
   | { type: 'settle'; move: 'roll' | 'yaw'; x: number; y: number; z: number }
   | { type: 'jump'; x: number; y: number; z: number }
   | { type: 'land'; speed: number; x: number; y: number; z: number }
-  | { type: 'impact'; x: number; y: number; z: number }
   | { type: 'gem'; x: number; y: number; z: number }
   | { type: 'face'; kind: FaceKind }
   | { type: 'death'; cause: DeathCause; x: number; y: number; z: number }
   | { type: 'gameOver' };
 
 /** 위치는 큐브 중심 기준 상대 좌표지만 큐브가 움직이면 보정해서 월드에 고정된다. */
-export interface Fireball { u: number; v: number; t: number; delay: number }
 export interface Flame { axis: 0 | 1; sign: 1 | -1; t: number; pos: number }
-export interface Gem { u: number; v: number; life: number; age: number }
+/** h: 윗면에서 떠 있는 높이. 점프 중에 지나가야 먹힌다. */
+export interface Gem { u: number; v: number; h: number; life: number; age: number }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const HALF = CUBE.size / 2;
@@ -78,7 +77,6 @@ export class Runner {
   readonly track: Track;
   readonly cube = new RunCube();
   readonly rider = new Rider();
-  readonly fireballs: Fireball[] = [];
   readonly flames: Flame[] = [];
   readonly gems: Gem[] = [];
   readonly events: SimEvent[] = [];
@@ -96,7 +94,6 @@ export class Runner {
   danger = true;
   private pending: { cmd: CubeCmd; life: number } | null = null;
   private deathTimer = 0;
-  private fireTimer: number = HAZARDS.fireballGapStart;
   private flameTimer: number = HAZARDS.flameGapStart;
   private gemTimer: number = HAZARDS.gemGap;
   private readonly rng: () => number;
@@ -182,11 +179,10 @@ export class Runner {
     }
     const done = c.step(dt);
     // 캐릭터는 월드에서 제자리: 큐브가 움직인 만큼 상대 좌표에서 뺀다.
-    // 불덩이 낙하 지점과 보석도 월드에 고정 (불길만 윗면을 따라 움직인다).
+    // 보석도 월드에 고정 (불길만 윗면을 따라 움직인다).
     const dx = c.pos.x - c.prevPos.x, dz = c.pos.z - c.prevPos.z;
     if (dx || dz) {
       if (this.rider.attached) { this.rider.u -= dx; this.rider.v -= dz; }
-      for (const f of this.fireballs) { f.u -= dx; f.v -= dz; }
       for (const g of this.gems) { g.u -= dx; g.v -= dz; }
     }
     if (done) {
@@ -358,33 +354,6 @@ export class Runner {
     const d = this.difficulty;
     const reach = HALF - 0.35;
 
-    if (row >= HAZARDS.fireballFromRow) {
-      this.fireTimer -= dt;
-      if (this.fireTimer <= 0) {
-        this.fireTimer = lerp(HAZARDS.fireballGapStart, HAZARDS.fireballGapMin, d) * (0.75 + this.rng() * 0.5);
-        // 절반은 캐릭터 근처를 노린다.
-        const aim = this.rng() < 0.55;
-        const u = aim ? r.u + (this.rng() - 0.5) * 1.2 : (this.rng() * 2 - 1) * reach;
-        const v = aim ? r.v + (this.rng() - 0.5) * 1.2 : (this.rng() * 2 - 1) * reach;
-        this.fireballs.push({
-          u: Math.max(-reach, Math.min(reach, u)),
-          v: Math.max(-reach, Math.min(reach, v)),
-          t: 0,
-          delay: lerp(HAZARDS.fireballDelayStart, HAZARDS.fireballDelayMin, d),
-        });
-      }
-    }
-    for (let i = this.fireballs.length - 1; i >= 0; i--) {
-      const f = this.fireballs[i];
-      f.t += dt;
-      if (f.t >= f.delay) {
-        this.fireballs.splice(i, 1);
-        const w = this.faceToWorld(f.u, f.v, 0, this.tmp);
-        this.events.push({ type: 'impact', x: w.x, y: w.y, z: w.z });
-        if (r.attached && r.h < 0.8 && Math.hypot(r.u - f.u, r.v - f.v) < HAZARDS.fireballRadius + PLAYER.radius) this.die('fireball');
-      }
-    }
-
     if (row >= HAZARDS.flameFromRow) {
       this.flameTimer -= dt;
       if (this.flameTimer <= 0 && this.flames.length === 0) {
@@ -409,16 +378,18 @@ export class Runner {
     this.gemTimer -= dt;
     if (this.gemTimer <= 0 && this.gems.length < 2) {
       this.gemTimer = HAZARDS.gemGap * (0.7 + this.rng() * 0.6);
-      this.gems.push({ u: (this.rng() * 2 - 1) * reach, v: (this.rng() * 2 - 1) * reach, life: HAZARDS.gemLife, age: 0 });
+      const h = HAZARDS.gemHeightMin + this.rng() * (HAZARDS.gemHeightMax - HAZARDS.gemHeightMin);
+      this.gems.push({ u: (this.rng() * 2 - 1) * reach, v: (this.rng() * 2 - 1) * reach, h, life: HAZARDS.gemLife, age: 0 });
     }
     for (let i = this.gems.length - 1; i >= 0; i--) {
       const g = this.gems[i];
       g.life -= dt;
       g.age += dt;
-      if (r.attached && this.alive && r.h < 1.3 && Math.hypot(r.u - g.u, r.v - g.v) < HAZARDS.gemRadius + PLAYER.radius) {
+      const mid = r.h + PLAYER.height / 2;
+      if (r.attached && this.alive && Math.abs(mid - g.h) < HAZARDS.gemReachY && Math.hypot(r.u - g.u, r.v - g.v) < HAZARDS.gemRadius + PLAYER.radius) {
         this.gems.splice(i, 1);
         this.gemCount++;
-        const w = this.faceToWorld(g.u, g.v, 0.5, this.tmp);
+        const w = this.faceToWorld(g.u, g.v, g.h, this.tmp);
         this.events.push({ type: 'gem', x: w.x, y: w.y, z: w.z });
       } else if (g.life <= 0 || Math.abs(g.u) > HALF || Math.abs(g.v) > HALF) this.gems.splice(i, 1);
     }

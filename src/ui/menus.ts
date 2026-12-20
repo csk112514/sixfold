@@ -142,7 +142,7 @@ export class Menus {
     this.overBody.replaceChildren(
       h('div', { class: 'big-score' }, String(info.score)),
       h('div', { class: 'over-line' }, info.newBest ? 'New Best!' : `Best ${info.best}`),
-      h('div', { class: 'over-stats' }, h('span', {}, `${info.rows} m`), h('span', {}, `◆ ${info.gems}`)),
+      h('div', { class: 'over-stats' }, h('span', {}, `${info.rows} m`)),
     );
     this.over.classList.remove('hidden');
   }

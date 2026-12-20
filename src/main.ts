@@ -20,7 +20,7 @@ const CUBE_OF: Partial<Record<Action, CubeCmd>> = {
 };
 
 const DEATH_TEXT: Record<string, string> = {
-  fell: 'Into the lava', cube: 'Cube sank', fireball: 'Burned', flame: 'Scorched',
+  fell: 'Into the lava', cube: 'Cube sank', flame: 'Scorched',
 };
 
 class Game {
@@ -169,7 +169,6 @@ class Game {
       r.u = r.v = r.vu = r.vv = 0;
       const top = w.cube.surfaceAt(w.cube.pos.x, w.cube.pos.z);
       if (top !== null && r.y < top) { r.y = top; r.vh = 0; r.grounded = true; }
-      w.fireballs.length = 0;
       w.flames.length = 0;
       w.step(dt, { ...NO_INPUT, cube });
       w.events.length = 0;
@@ -202,11 +201,6 @@ class Game {
         break;
       case 'land':
         if (e.speed > 4) this.audio.play('land', Math.min(1, e.speed / 12));
-        break;
-      case 'impact':
-        this.audio.play('thud', 0.8);
-        this.view.addShake(0.06);
-        fx.burst(e.x, e.y + 0.1, e.z, 16, 0xff7a1a, 3.5, { up: 1.2, life: 0.5, size: 0.12 });
         break;
       case 'gem':
         this.audio.play('gem');
@@ -266,7 +260,7 @@ class Game {
       gems: w.gemCount,
       cube: { row: w.cube.row, lane: w.cube.lane, state: w.cube.state, mode: w.cube.mode, top: w.topKind, label: FACE_INFO[w.topKind].label },
       rider: { u: w.rider.u, v: w.rider.v, h: w.rider.h, x: w.rider.world.x, y: w.rider.world.y, z: w.rider.world.z, attached: w.rider.attached },
-      hazards: { fireballs: w.fireballs.length, flames: w.flames.length, gems: w.gems.length },
+      hazards: { flames: w.flames.length, gems: w.gems.length },
       collapse: w.collapse,
       ticks: w.ticks,
       drawCalls: this.view.drawCalls,

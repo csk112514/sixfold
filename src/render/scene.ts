@@ -4,7 +4,7 @@ import {
   AmbientLight, BoxGeometry, CapsuleGeometry, CircleGeometry, Color, DirectionalLight,
   EdgesGeometry, Fog, Group, HemisphereLight, InstancedMesh, LineBasicMaterial, LineSegments, Material, Mesh,
   MeshBasicMaterial, MeshLambertMaterial, Object3D, OctahedronGeometry, PCFShadowMap, PerspectiveCamera,
-  PlaneGeometry, Quaternion, RingGeometry, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderer,
+  PlaneGeometry, Quaternion, RingGeometry, Scene, ShaderMaterial, Vector3, WebGLRenderer,
 } from 'three';
 import { CAMERA, CUBE, HAZARDS, RENDER, TRACK } from '../config';
 import type { Runner } from '../game/runner';
@@ -17,7 +17,6 @@ const S = CUBE.size;
 const BEHIND_ROWS = 6;
 const TILE_DEPTH = 7;
 const MAX_TILES = (BEHIND_ROWS + TRACK.aheadRows + 1) * TRACK.lanes;
-const MAX_FIRE = 8;
 const MAX_GEMS = 3;
 const STREAKS = 9;
 
@@ -110,11 +109,10 @@ export class GameView {
   private auraTimer = 0;
   private wasGrounded = true;
   private squash = 0;
-  private readonly fireMarks: Mesh[] = [];
-  private readonly fireBalls: Mesh[] = [];
   private readonly flameWall: Mesh;
   private readonly flameWarn: Mesh;
   private readonly gemMeshes: Mesh[] = [];
+  private readonly gemDots: Mesh[] = [];
   private readonly mats: Material[] = [];
 
   private world: Runner | null = null;
@@ -227,24 +225,6 @@ export class GameView {
       this.scene.add(m);
     }
 
-    // 불덩이: 바닥 표시(고리) + 떨어지는 공
-    const ringGeo = new RingGeometry(0.75, 1, 28);
-    const ballGeo = new SphereGeometry(0.38, 14, 10);
-    const ringMat = new MeshBasicMaterial({ color: 0xff3a1a, transparent: true, opacity: 0.85, depthWrite: false });
-    const ballMat = new MeshBasicMaterial({ color: 0xffa02a });
-    this.mats.push(ringMat, ballMat);
-    for (let i = 0; i < MAX_FIRE; i++) {
-      const ring = new Mesh(ringGeo, ringMat);
-      ring.rotation.x = -Math.PI / 2;
-      ring.renderOrder = 2;
-      ring.visible = false;
-      const ball = new Mesh(ballGeo, ballMat);
-      ball.visible = false;
-      this.fireMarks.push(ring);
-      this.fireBalls.push(ball);
-      this.scene.add(ring, ball);
-    }
-
     // 불길: 경고 띠 + 벽
     const wallMat = new MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.9 });
     const warnMat = new MeshBasicMaterial({ color: 0xff3a1a, transparent: true, opacity: 0.6, depthWrite: false });
@@ -256,15 +236,23 @@ export class GameView {
     this.scene.add(this.flameWall, this.flameWarn);
 
     // 보석
-    const gemGeo = new OctahedronGeometry(0.28);
+    const gemGeo = new OctahedronGeometry(0.34);
     const gemMat = new MeshLambertMaterial({ color: 0x7ff3ff, emissive: 0x1d6c7a });
-    this.mats.push(gemMat);
+    const gemDotGeo = new CircleGeometry(0.3, 20);
+    const gemDotMat = new MeshBasicMaterial({ color: 0x7ff3ff, transparent: true, opacity: 0.45, depthWrite: false });
+    this.mats.push(gemMat, gemDotMat);
     for (let i = 0; i < MAX_GEMS; i++) {
       const g = new Mesh(gemGeo, gemMat);
       g.visible = false;
       g.castShadow = true;
       this.gemMeshes.push(g);
-      this.scene.add(g);
+      // 공중 보석 바로 아래 바닥의 작은 점: 어디 떠 있는지 보이게
+      const dot = new Mesh(gemDotGeo, gemDotMat);
+      dot.rotation.x = -Math.PI / 2;
+      dot.renderOrder = 1;
+      dot.visible = false;
+      this.gemDots.push(dot);
+      this.scene.add(g, dot);
     }
 
     this.effects = new Effects(this.scene);
@@ -486,22 +474,6 @@ export class GameView {
       } else { this.blob.visible = false; this.dropLine.visible = false; }
       this.updateAura(w, dt);
 
-      // 불덩이
-      for (let i = 0; i < MAX_FIRE; i++) {
-        const f = w.fireballs[i];
-        const ring = this.fireMarks[i], ball = this.fireBalls[i];
-        ring.visible = ball.visible = !!f;
-        if (!f) continue;
-        const p = w.faceToWorld(f.u, f.v, 0.03, this.tmp, this.ipos, this.iquat);
-        if (c.surfaceAt(p.x, p.z, this.ipos, this.iquat) === null) { ring.visible = false; p.y = RENDER.lavaY; }
-        ring.position.copy(p);
-        const k = f.t / f.delay;
-        const rs = HAZARDS.fireballRadius * (1.6 - 0.6 * k);
-        ring.scale.set(rs, rs, rs);
-        ball.position.set(p.x, p.y + (1 - k) * 9 + 0.3, p.z);
-        if (Math.random() < 0.6) this.effects.burst(ball.position.x, ball.position.y + 0.3, ball.position.z, 1, 0xff7a1a, 0.4, { up: 1.5, gravity: -1, life: 0.4, size: 0.16 });
-      }
-
       // 불길
       const fl = w.flames[0];
       this.flameWall.visible = this.flameWarn.visible = false;
@@ -531,11 +503,20 @@ export class GameView {
       for (let i = 0; i < MAX_GEMS; i++) {
         const g = w.gems[i];
         const m = this.gemMeshes[i];
+        const dot = this.gemDots[i];
         m.visible = !!g && (g.life > 1 || Math.floor(this.time * 10) % 2 === 0);
+        dot.visible = false;
         if (!g) continue;
-        const drop = Math.max(0, 1 - g.age / 0.35);
-        const p = w.faceToWorld(g.u, g.v, 0.5 + Math.sin(this.time * 4 + i) * 0.08 + drop * drop * 8, this.tmp, this.ipos, this.iquat);
+        // 공중에 고정: 살짝만 떨리고, 나타날 때 커지며 등장
+        const p = w.faceToWorld(g.u, g.v, g.h + Math.sin(this.time * 4 + i) * 0.06, this.tmp, this.ipos, this.iquat);
         m.position.copy(p);
+        const pop = Math.min(1, g.age / 0.25);
+        m.scale.setScalar(pop * (2 - pop));
+        const ground = c.surfaceAt(p.x, p.z, this.ipos, this.iquat);
+        if (ground !== null && m.visible) {
+          dot.visible = true;
+          dot.position.set(p.x, ground + 0.025, p.z);
+        }
         m.rotation.y = this.time * 2.5 + i;
       }
 

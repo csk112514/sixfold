@@ -21,7 +21,6 @@ const ROLL_SLOTS: { dir: RollDir; key: string; cls: string }[] = [
 export class Hud {
   readonly root: HTMLElement;
   private score: HTMLElement;
-  private gems: HTMLElement;
   private best: HTMLElement;
   private topImg: HTMLImageElement;
   private slots: { img: HTMLImageElement; dir: RollDir }[] = [];
@@ -42,7 +41,6 @@ export class Hud {
     this.edge = el('div', 'hud-edge', this.root);
     const stats = el('div', 'hud-stats', this.root);
     this.score = el('div', 'hud-score', stats, '0');
-    this.gems = el('div', 'hud-gems', stats, '◆ 0');
     this.best = el('div', 'hud-best', this.root, '');
 
     const panel = el('div', 'hud-cube', this.root);
@@ -98,7 +96,15 @@ export class Hud {
 
   update(w: Runner, best: number, dt: number): void {
     if (w.score !== this.last.score) this.score.textContent = String((this.last.score = w.score));
-    if (w.gemCount !== this.last.gems) this.gems.textContent = `◆ ${(this.last.gems = w.gemCount)}`;
+    // 보석을 먹으면 점수가 한 번 튄다
+    if (w.gemCount !== this.last.gems) {
+      if (this.last.gems >= 0 && w.gemCount > this.last.gems) {
+        this.score.classList.remove('pop');
+        void this.score.offsetWidth;
+        this.score.classList.add('pop');
+      }
+      this.last.gems = w.gemCount;
+    }
     if (best !== this.last.best) {
       this.last.best = best;
       this.best.textContent = best > 0 ? `Best ${best}` : '';
