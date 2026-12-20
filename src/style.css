@@ -75,7 +75,7 @@ kbd { display: inline-block; min-width: 3.2em; text-align: center; background: #
 .best strong { font-size: 1.4em; }
 .over-body { text-align: center; margin-bottom: 1em; }
 .big-score { font: 400 4.2em/1.05 "Black Han Sans", sans-serif; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.over-daily { font-weight: 700; opacity: 0.75; letter-spacing: 0.04em; }
+.over-daily { font-weight: 700; opacity: 0.75; letter-spacing: 0.12em; text-transform: uppercase; font-size: 0.85em; }
 .over-line { font-weight: 700; margin: 0.2em 0 0.4em; letter-spacing: 0.12em; text-transform: uppercase; font-size: 0.85em; opacity: 0.8; }
 .over-line.new { color: #ffd23f; opacity: 1; }
 .over-stats { display: flex; justify-content: center; gap: 1.4em; opacity: 0.8; font-variant-numeric: tabular-nums; }
