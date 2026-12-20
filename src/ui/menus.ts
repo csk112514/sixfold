@@ -3,6 +3,7 @@ export interface Options {
   shake: boolean;
   lowQuality: boolean;
   volume: number;
+  music: boolean;
 }
 
 export interface Records {
@@ -118,25 +119,29 @@ export class Menus {
   private optionsBox(): HTMLElement {
     const shake = h('input', { type: 'checkbox' }) as HTMLInputElement;
     const low = h('input', { type: 'checkbox' }) as HTMLInputElement;
+    const music = h('input', { type: 'checkbox' }) as HTMLInputElement;
     const vol = h('input', { type: 'range', min: '0', max: '1', step: '0.05' }) as HTMLInputElement;
     const fill = () => vol.style.setProperty('--fill', `${Number(vol.value) * 100}%`);
     const sync = () => {
       shake.checked = this.options.shake;
       low.checked = this.options.lowQuality;
+      music.checked = this.options.music;
       vol.value = String(this.options.volume);
       fill();
     };
     const changed = () => {
-      this.options = { shake: shake.checked, lowQuality: low.checked, volume: Number(vol.value) };
+      this.options = { shake: shake.checked, lowQuality: low.checked, volume: Number(vol.value), music: music.checked };
       this.hd.optionsChanged(this.options);
       this.optionBoxes.forEach((b) => b.sync?.());
     };
     shake.addEventListener('change', changed);
     low.addEventListener('change', changed);
+    music.addEventListener('change', changed);
     vol.addEventListener('input', changed);
     const box = h('div', { class: 'options' },
       h('label', {}, shake, 'Camera shake'),
       h('label', {}, low, 'Low quality'),
+      h('label', {}, music, 'Music'),
       h('label', {}, 'Volume', vol)) as HTMLElement & { sync?: () => void };
     box.sync = sync;
     sync();

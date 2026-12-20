@@ -48,7 +48,7 @@ class Game {
   nextSeed: number | null = null;
 
   constructor(private readonly root: HTMLElement) {
-    this.options = { shake: true, lowQuality: false, volume: 0.6, ...storage.getJSON<Partial<Options>>(OPTIONS_KEY, {}) };
+    this.options = { shake: true, lowQuality: false, volume: 0.6, music: true, ...storage.getJSON<Partial<Options>>(OPTIONS_KEY, {}) };
     this.records = { best: 0, bestGems: 0, runs: 0, ...storage.getJSON<Partial<Records>>(RECORDS_KEY, {}) };
     this.dailyRec = storage.getJSON<DailyRec>(DAILY_KEY, { date: '', best: 0, runs: 0 });
 
@@ -105,6 +105,7 @@ class Game {
     this.view.setLowQuality(o.lowQuality);
     this.view.effects.density = o.lowQuality ? 0.5 : 1;
     this.audio.setVolume(o.volume);
+    this.audio.setMusic(o.music);
     storage.setJSON(OPTIONS_KEY, o);
   }
 

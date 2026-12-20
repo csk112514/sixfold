@@ -1,4 +1,5 @@
 // Tiny synthesized sound effects with Web Audio. Context is created/resumed on first user input.
+import { Music } from './music';
 export type Sfx = 'thud' | 'yaw' | 'jump' | 'bigJump' | 'land' | 'boost' | 'gem' | 'death' | 'checkpoint' | 'clear' | 'blocked' | 'click';
 
 export class Audio {
@@ -6,8 +7,11 @@ export class Audio {
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private lastPlay = new Map<Sfx, number>();
+  private music: Music | null = null;
   volume = 0.6;
   muted = false;
+  /** 배경음악 켜기/끄기 (설정). */
+  musicOn = true;
 
   /** Call from a user gesture handler. */
   unlock(): void {
@@ -23,7 +27,9 @@ export class Audio {
         this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
         const d = this.noise.getChannelData(0);
         for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        this.music = new Music(this.ctx, this.master, this.noise);
       }
+      if (this.musicOn) this.music?.start();
       if (this.ctx.state === 'suspended') void this.ctx.resume();
     } catch {
       this.ctx = null;
@@ -32,6 +38,13 @@ export class Audio {
 
   get unlocked(): boolean {
     return !!this.ctx && this.ctx.state === 'running';
+  }
+
+  setMusic(on: boolean): void {
+    this.musicOn = on;
+    if (!this.music) return;
+    if (on) this.music.start();
+    else this.music.stop();
   }
 
   setVolume(v: number): void {
