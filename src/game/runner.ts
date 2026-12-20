@@ -3,7 +3,7 @@
 // 캐릭터 위치는 큐브 중심 기준 (u = 월드 X, v = 월드 Z)과 월드 높이 y로 둔다. 큐브가 굴러도 캐릭터는
 // 월드에서 제자리에 남는다 (u, v에서 큐브 이동량을 뺀다). 발밑 높이는 굴러가는 큐브의 실제 표면이다.
 // 윗면 위험 요소는 윗면 좌표로 계산한다.
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { COLLAPSE, CUBE, FACES, HAZARDS, PLAYER, RENDER, SCORE } from '../config';
 import { CUBE_FACES, FaceKind } from './faces';
 import { RollDir, toWorld } from './orientation';
@@ -101,6 +101,8 @@ export class Runner {
   private gemTimer: number = HAZARDS.gemGap;
   private readonly rng: () => number;
   private readonly tmp = new Vector3();
+  private readonly tmp2 = new Vector3();
+  private readonly invQuat = new Quaternion();
 
   constructor(readonly seed: number) {
     this.track = new Track(seed);
@@ -294,6 +296,7 @@ export class Runner {
     if (r.landed) return;
     r.fallVel.y = Math.max(-PLAYER.maxFallSpeed, r.fallVel.y - gravityAt(r.fallVel.y) * dt);
     r.world.addScaledVector(r.fallVel, dt);
+    this.collideCubeSides();
     const row = Math.round(-r.world.z / CUBE.size);
     const lane = Math.round(r.world.x / CUBE.size) + CENTER_LANE;
     const onTile = row >= Math.ceil(this.collapse) && this.track.isSolid(row, lane);
@@ -304,6 +307,29 @@ export class Runner {
       r.landed = true;
       this.die('fell');
     }
+  }
+
+  /** 떨어지는 캐릭터가 큐브 옆면을 뚫고 들어가지 않게 밀어내고, 벽을 타고 미끄러지게 한다. */
+  private collideCubeSides(): void {
+    const r = this.rider;
+    const c = this.cube;
+    const R = PLAYER.radius;
+    const mid = PLAYER.height / 2;
+    // 캐릭터 몸 가운데를 큐브 로컬 좌표로
+    this.invQuat.copy(c.quat).invert();
+    const p = this.tmp.set(r.world.x, r.world.y + mid, r.world.z).sub(c.pos).applyQuaternion(this.invQuat);
+    const ex = HALF + R - Math.abs(p.x), ey = HALF + mid - Math.abs(p.y), ez = HALF + R - Math.abs(p.z);
+    if (ex <= 0 || ey <= 0 || ez <= 0) return;
+    // 가장 얕게 파묻힌 축으로 밀어낸다
+    const n = this.tmp2.set(0, 0, 0);
+    if (ex <= ey && ex <= ez) n.x = Math.sign(p.x) || 1;
+    else if (ez <= ey) n.z = Math.sign(p.z) || 1;
+    else n.y = Math.sign(p.y) || 1;
+    const depth = n.x ? ex : n.z ? ez : ey;
+    n.applyQuaternion(c.quat);
+    r.world.addScaledVector(n, depth);
+    const into = r.fallVel.dot(n);
+    if (into < 0) r.fallVel.addScaledVector(n, -into);
   }
 
   private stepDead(dt: number): void {

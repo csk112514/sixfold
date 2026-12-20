@@ -121,6 +121,21 @@ describe('runner', () => {
     expect(rows.filter((r) => r >= 50).length).toBeGreaterThanOrEqual(8);
     expect(rows.filter((r) => r >= 100).length).toBeGreaterThanOrEqual(4);
   });
+  it('a falling rider hits the cube side instead of passing through it', () => {
+    const w = new Runner(1);
+    const half = w.cube.size / 2;
+    // 큐브 오른쪽 옆, 윗면보다 낮은 곳에서 큐브 쪽으로 날아가는 중
+    w.rider.u = half + 0.6; w.rider.v = 0; w.rider.y = w.cube.size - 0.5;
+    w.rider.vu = -5; w.rider.vv = 0; w.rider.vh = 0; w.rider.grounded = false;
+    let minDx = Infinity;
+    for (let i = 0; i < 120 && w.alive; i++) {
+      w.step(DT, NO_INPUT);
+      if (!w.rider.attached) minDx = Math.min(minDx, w.rider.world.x - w.cube.pos.x);
+    }
+    expect(w.rider.attached).toBe(false);
+    expect(minDx).toBeGreaterThanOrEqual(half + 0.2);
+    expect(w.cause).toBe('fell');
+  });
 });
 
 function findStateWithTop(kind: Parameters<typeof faceIndexOfKind>[0]): number {
