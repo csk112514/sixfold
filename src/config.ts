@@ -89,12 +89,15 @@ export const HAZARDS = {
   flameGapStart: 7,
   flameGapMin: 3.2,
   /** 보석: 나오는 간격과 사라지기까지 시간. 공중에 떠 있어서 점프 중에 지나가야 먹는다. */
-  gemGap: 2.8,
-  gemLife: 6,
+  gemGap: 2.6,
+  gemLife: 30,
+  /** 몇 줄 앞에 놓을지. 더 멀면 높은 보석이 화면 위로 잘린다. */
+  gemAheadMin: 2,
+  gemAheadMax: 2,
   gemRadius: 0.5,
   /** 윗면 위 높이 범위 (보통 점프 꼭대기 4). 몸 가운데가 위아래로 이만큼 안이면 먹힌다. */
-  gemHeightMin: 1.8,
-  gemHeightMax: 3.3,
+  gemHeightMin: 3.0,
+  gemHeightMax: 4.2,
   gemReachY: 0.7,
 };
 

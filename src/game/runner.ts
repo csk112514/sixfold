@@ -4,11 +4,11 @@
 // 월드에서 제자리에 남는다 (u, v에서 큐브 이동량을 뺀다). 발밑 높이는 굴러가는 큐브의 실제 표면이다.
 // 윗면 위험 요소는 윗면 좌표로 계산한다.
 import { Quaternion, Vector3 } from 'three';
-import { COLLAPSE, CUBE, FACES, HAZARDS, PLAYER, RENDER, SCORE } from '../config';
+import { COLLAPSE, CUBE, FACES, HAZARDS, PLAYER, RENDER, SCORE, TRACK } from '../config';
 import { CUBE_FACES, FaceKind } from './faces';
 import { RollDir, toWorld } from './orientation';
 import { RunCube } from './runcube';
-import { CENTER_LANE, difficulty, mulberry32, Track } from './track';
+import { CENTER_LANE, difficulty, laneX, mulberry32, rowZ, Track } from './track';
 
 export type CubeCmd = 'left' | 'right' | 'forward' | 'yawLeft' | 'yawRight';
 
@@ -375,11 +375,22 @@ export class Runner {
       if (Math.abs(f.pos) > HALF + 0.4) this.flames.splice(i, 1);
     }
 
+    // 보석은 몇 줄 앞 타일 위 공중에 미리 놓인다: 다가가면서 보고 준비한다.
     this.gemTimer -= dt;
-    if (this.gemTimer <= 0 && this.gems.length < 2) {
+    const c = this.cube;
+    if (this.gemTimer <= 0 && !c.busy && this.gems.length < 3) {
       this.gemTimer = HAZARDS.gemGap * (0.7 + this.rng() * 0.6);
-      const h = HAZARDS.gemHeightMin + this.rng() * (HAZARDS.gemHeightMax - HAZARDS.gemHeightMin);
-      this.gems.push({ u: (this.rng() * 2 - 1) * reach, v: (this.rng() * 2 - 1) * reach, h, life: HAZARDS.gemLife, age: 0 });
+      const row = c.row + HAZARDS.gemAheadMin + Math.floor(this.rng() * (HAZARDS.gemAheadMax - HAZARDS.gemAheadMin + 1));
+      const lanes: number[] = [];
+      for (let l = 0; l < TRACK.lanes; l++) if (this.track.isSolid(row, l)) lanes.push(l);
+      if (lanes.length) {
+        const lane = lanes[Math.floor(this.rng() * lanes.length)];
+        const u = laneX(lane) - c.pos.x + (this.rng() * 2 - 1) * reach * 0.7;
+        const v = rowZ(row) - c.pos.z + (this.rng() * 2 - 1) * reach * 0.7;
+        const near = this.gems.some((g) => Math.hypot(g.u - u, g.v - v) < CUBE.size);
+        const h = HAZARDS.gemHeightMin + this.rng() * (HAZARDS.gemHeightMax - HAZARDS.gemHeightMin);
+        if (!near) this.gems.push({ u, v, h, life: HAZARDS.gemLife, age: 0 });
+      }
     }
     for (let i = this.gems.length - 1; i >= 0; i--) {
       const g = this.gems[i];
@@ -391,7 +402,7 @@ export class Runner {
         this.gemCount++;
         const w = this.faceToWorld(g.u, g.v, g.h, this.tmp);
         this.events.push({ type: 'gem', x: w.x, y: w.y, z: w.z });
-      } else if (g.life <= 0 || Math.abs(g.u) > HALF || Math.abs(g.v) > HALF) this.gems.splice(i, 1);
+      } else if (g.life <= 0 || g.v > HALF + CUBE.size || Math.abs(g.u) > CUBE.size * 4) this.gems.splice(i, 1); // 지나쳤거나 너무 멀어짐
     }
   }
 

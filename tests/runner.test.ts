@@ -149,6 +149,15 @@ describe('runner', () => {
     steps(w, 90); // 너무 높은 보석은 점프로 닿지 않는다
     expect(w.gemCount).toBe(1);
   });
+  it('gems are placed a few rows ahead, high in the air', () => {
+    const w = new Runner(3);
+    steps(w, 60 * 4);
+    expect(w.gems.length).toBeGreaterThan(0);
+    for (const g of w.gems) {
+      expect(g.v).toBeLessThan(-w.cube.size * 1.5);
+      expect(g.h).toBeGreaterThanOrEqual(3);
+    }
+  });
 });
 
 function findStateWithTop(kind: Parameters<typeof faceIndexOfKind>[0]): number {

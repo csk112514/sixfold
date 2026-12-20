@@ -512,8 +512,9 @@ export class GameView {
         m.position.copy(p);
         const pop = Math.min(1, g.age / 0.25);
         m.scale.setScalar(pop * (2 - pop));
-        const ground = c.surfaceAt(p.x, p.z, this.ipos, this.iquat);
-        if (ground !== null && m.visible) {
+        const top = c.surfaceAt(p.x, p.z, this.ipos, this.iquat);
+        const ground = top ?? this.floorAt(w, p.x, p.z);
+        if (ground > RENDER.lavaY + 0.01 && m.visible) {
           dot.visible = true;
           dot.position.set(p.x, ground + 0.025, p.z);
         }
