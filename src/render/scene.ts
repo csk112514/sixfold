@@ -100,6 +100,7 @@ export class GameView {
   private readonly blobFill: MeshBasicMaterial;
   private readonly blobEdge: MeshBasicMaterial;
   private readonly dropLine: Mesh;
+  private readonly dropMat: MeshBasicMaterial;
   private readonly streakMat: MeshBasicMaterial;
   private readonly streaks: Mesh[] = [];
   private readonly streakSeed: { off: number; side: number; up: number }[] = [];
@@ -208,6 +209,7 @@ export class GameView {
     // 큐브 밖일 때 캐릭터와 바닥 표시를 잇는 가는 빨간 선
     const lineMat = new MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.5, depthWrite: false });
     this.mats.push(lineMat);
+    this.dropMat = lineMat;
     this.dropLine = new Mesh(new BoxGeometry(1, 1, 1), lineMat);
     this.dropLine.visible = false;
     this.scene.add(this.dropLine);
@@ -473,8 +475,12 @@ export class GameView {
         const top = this.player.position.y + 0.1, len = top - ground;
         this.dropLine.visible = off && w.alive && len > 0.05;
         if (this.dropLine.visible) {
+          // 큐브 앞쪽(카메라 반대편)이면 바닥 원이 큐브에 가려지니 선을 진하고 굵게
+          const hidden = pz < this.ipos.z - S / 2 + 0.2 && Math.abs(px - this.ipos.x) < S / 2 + 0.8;
+          const th = hidden ? 0.07 : 0.035;
+          this.dropMat.opacity = hidden ? 0.92 : 0.5;
           this.dropLine.position.set(px, ground + len / 2, pz);
-          this.dropLine.scale.set(0.035, len, 0.035);
+          this.dropLine.scale.set(th, len, th);
         }
         // 표면이 기울어진 동안(구르는 중)에도 수평으로 둔다.
       } else { this.blob.visible = false; this.dropLine.visible = false; }
