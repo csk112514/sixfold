@@ -4,6 +4,7 @@ import { Audio } from './core/audio';
 import { Action, Input } from './core/input';
 import { FixedLoop } from './core/loop';
 import { storage } from './core/storage';
+import { dailyLabel, dailySeed, todayKey } from './core/daily';
 import { FACE_INFO } from './game/faces';
 import { CubeCmd, NO_INPUT, Runner, SimEvent, SimInput } from './game/runner';
 import { GameView } from './render/scene';
@@ -14,6 +15,9 @@ type State = 'menu' | 'playing' | 'paused' | 'over';
 
 const RECORDS_KEY = 'sixfold.run.v1';
 const OPTIONS_KEY = 'sixfold.options.v1';
+const DAILY_KEY = 'sixfold.daily.v1';
+
+interface DailyRec { date: string; best: number; runs: number }
 
 const CUBE_OF: Partial<Record<Action, CubeCmd>> = {
   rollLeft: 'left', rollRight: 'right', rollUp: 'forward', yawLeft: 'yawLeft', yawRight: 'yawRight',
@@ -36,12 +40,16 @@ class Game {
   private records: Records;
   private fps = { frames: 0, time: 0, value: 0 };
   private attract = 1;
+  /** 지금 판이 데일리인지 (Retry 해도 유지). */
+  private daily = false;
+  private dailyRec: DailyRec;
   /** 테스트에서 시드를 고정할 때만 쓴다. */
   nextSeed: number | null = null;
 
   constructor(private readonly root: HTMLElement) {
     this.options = { shake: true, lowQuality: false, volume: 0.6, ...storage.getJSON<Partial<Options>>(OPTIONS_KEY, {}) };
     this.records = { best: 0, bestGems: 0, runs: 0, ...storage.getJSON<Partial<Records>>(RECORDS_KEY, {}) };
+    this.dailyRec = storage.getJSON<DailyRec>(DAILY_KEY, { date: '', best: 0, runs: 0 });
 
     const stage = document.createElement('div');
     stage.className = 'stage';
@@ -50,7 +58,9 @@ class Game {
     this.hud = new Hud(root);
     this.hud.screenAngle = (dx, dz) => this.view.screenAngleOf(dx, dz);
     this.menus = new Menus(root, {
-      play: () => this.play(),
+      play: () => this.play(false),
+      daily: () => this.play(true),
+      retry: () => this.play(this.daily),
       resume: () => this.resume(),
       toMenu: () => this.toMenu(),
       optionsChanged: (o) => this.applyOptions(o),
@@ -64,8 +74,8 @@ class Game {
         if (this.menus.backFromSettings()) return;
         if (this.state === 'playing') this.pause();
         else if (this.state === 'paused') this.resume();
-      } else if (a === 'restart' && this.state === 'over') this.play();
-      else if (a === 'jump' && this.state === 'over' && this.world.over) this.play();
+      } else if (a === 'restart' && this.state === 'over') this.play(this.daily);
+      else if (a === 'jump' && this.state === 'over' && this.world.over) this.play(this.daily);
     };
     root.addEventListener('pointerdown', () => { this.audio.unlock(); root.focus(); });
     window.addEventListener('blur', () => this.autoPause());
@@ -96,8 +106,16 @@ class Game {
     storage.setJSON(OPTIONS_KEY, o);
   }
 
-  play(): void {
-    const seed = this.nextSeed ?? 1 + Math.floor(Math.random() * 1e9);
+  /** 오늘 데일리 기록 (날짜가 바뀌면 비운다). */
+  private today(): DailyRec {
+    const date = todayKey();
+    if (this.dailyRec.date !== date) this.dailyRec = { date, best: 0, runs: 0 };
+    return this.dailyRec;
+  }
+
+  play(daily = this.daily): void {
+    this.daily = daily;
+    const seed = daily ? dailySeed() : this.nextSeed ?? 1 + Math.floor(Math.random() * 1e9);
     this.world = new Runner(seed);
     this.view.setWorld(this.world);
     this.hud.reset();
@@ -112,7 +130,7 @@ class Game {
   private toMenu(): void {
     this.state = 'menu';
     this.hud.show(false);
-    this.menus.showStart(this.records);
+    this.menus.showStart(this.records, this.today().best);
   }
 
   private pause(): void {
@@ -223,6 +241,15 @@ class Game {
   private onGameOver(): void {
     this.state = 'over';
     const w = this.world;
+    if (this.daily) {
+      const d = this.today();
+      const newBest = w.score > d.best;
+      this.dailyRec = { date: d.date, best: Math.max(d.best, w.score), runs: d.runs + 1 };
+      storage.setJSON(DAILY_KEY, this.dailyRec);
+      this.hud.show(false);
+      this.menus.showOver({ score: w.score, rows: w.rows, gems: w.gemCount, best: this.dailyRec.best, newBest, daily: dailyLabel(d.date) });
+      return;
+    }
     const newBest = w.score > this.records.best;
     this.records = {
       best: Math.max(this.records.best, w.score),
@@ -235,7 +262,7 @@ class Game {
   }
 
   private render(alpha: number, dt: number): void {
-    if (this.state === 'playing') this.hud.update(this.world, this.records.best, dt);
+    if (this.state === 'playing') this.hud.update(this.world, this.daily ? this.today().best : this.records.best, dt);
     this.view.render(this.state === 'paused' ? 1 : alpha, this.state === 'paused' ? 0 : dt);
     this.fps.frames++;
     this.fps.time += dt;
@@ -267,6 +294,8 @@ class Game {
       fps: this.fps.value,
       canvas: { w: this.view.renderer.domElement.width, h: this.view.renderer.domElement.height },
       records: this.records,
+      daily: this.daily,
+      dailyRec: this.dailyRec,
     };
   }
 }
@@ -275,6 +304,7 @@ const root = document.getElementById('app')!;
 const game = new Game(root);
 (window as unknown as { __sixfold: unknown }).__sixfold = {
   debug: () => game.debug(),
-  play: (seed?: number) => { game.nextSeed = seed ?? null; game.play(); },
+  play: (seed?: number) => { game.nextSeed = seed ?? null; game.play(false); },
+  daily: () => game.play(true),
   world: () => (game as unknown as { world: Runner }).world,
 };
